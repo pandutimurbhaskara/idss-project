@@ -4,6 +4,8 @@ import { DssProvider } from './store/useDssStore';
 import { AppShell } from './components/layout/AppShell';
 import { KosCatalogView } from './components/catalog/KosCatalogView';
 import { AhpView } from './components/ahp/AhpView';
+import { TopsisView } from './components/topsis/TopsisView';
+import { SawView } from './components/saw/SawView';
 
 function Workspace() {
   const [activeTab, setActiveTab] = useState<TabId>('catalog');
@@ -14,9 +16,11 @@ function Workspace() {
         <KosCatalogView onNavigateToComparison={() => setActiveTab('comparison')} />
       )}
       {activeTab === 'ahp' && <AhpView />}
-      {activeTab !== 'catalog' && activeTab !== 'ahp' && (
+      {activeTab === 'topsis' && <TopsisView onJumpToAhp={() => setActiveTab('ahp')} />}
+      {activeTab === 'saw' && <SawView onJumpToAhp={() => setActiveTab('ahp')} />}
+      {activeTab === 'comparison' && (
         <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
-          Active workspace tab: <span className="font-mono font-semibold">{activeTab}</span>
+          Comparison &amp; What-If Lab loading next...
         </div>
       )}
     </AppShell>
