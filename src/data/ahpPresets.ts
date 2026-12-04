@@ -1,0 +1,103 @@
+import type { AhpPreset } from '../types/dss';
+import { pairKey } from './ugmKosDataset';
+
+export const DEFAULT_PRESET_ID = 'balanced';
+
+export const AHP_PRESETS: AhpPreset[] = [
+  {
+    id: 'balanced',
+    name: 'Balanced Student',
+    description: 'Balances affordable rent and short campus commute alongside solid facilities and amenities.',
+    level1Pairs: {
+      [pairKey('monthlyRent', 'distanceToUgm')]: 1,
+      [pairKey('monthlyRent', 'roomSize')]: 3,
+      [pairKey('monthlyRent', 'facilities')]: 2,
+      [pairKey('monthlyRent', 'security')]: 2,
+      [pairKey('monthlyRent', 'publicFacilities')]: 2,
+      [pairKey('distanceToUgm', 'roomSize')]: 3,
+      [pairKey('distanceToUgm', 'facilities')]: 2,
+      [pairKey('distanceToUgm', 'security')]: 2,
+      [pairKey('distanceToUgm', 'publicFacilities')]: 2,
+      [pairKey('roomSize', 'facilities')]: 1 / 2,
+      [pairKey('roomSize', 'security')]: 1 / 2,
+      [pairKey('roomSize', 'publicFacilities')]: 1 / 2,
+      [pairKey('facilities', 'security')]: 1,
+      [pairKey('facilities', 'publicFacilities')]: 2,
+      [pairKey('security', 'publicFacilities')]: 1,
+    },
+    subPairs: {
+      publicFacilities: {
+        [pairKey('busStops', 'healthFacilities')]: 1 / 2,
+        [pairKey('busStops', 'masjidNearby')]: 1,
+        [pairKey('busStops', 'warungNearby')]: 1 / 2,
+        [pairKey('healthFacilities', 'masjidNearby')]: 2,
+        [pairKey('healthFacilities', 'warungNearby')]: 1,
+        [pairKey('masjidNearby', 'warungNearby')]: 1 / 2,
+      },
+    },
+  },
+  {
+    id: 'budget',
+    name: 'Budget Saver',
+    description: 'Strongly prioritizes lowest monthly rent, affordable nearby warung, and walkable distance.',
+    level1Pairs: {
+      [pairKey('monthlyRent', 'distanceToUgm')]: 3,
+      [pairKey('monthlyRent', 'roomSize')]: 7,
+      [pairKey('monthlyRent', 'facilities')]: 5,
+      [pairKey('monthlyRent', 'security')]: 5,
+      [pairKey('monthlyRent', 'publicFacilities')]: 4,
+      [pairKey('distanceToUgm', 'roomSize')]: 3,
+      [pairKey('distanceToUgm', 'facilities')]: 2,
+      [pairKey('distanceToUgm', 'security')]: 2,
+      [pairKey('distanceToUgm', 'publicFacilities')]: 2,
+      [pairKey('roomSize', 'facilities')]: 1 / 2,
+      [pairKey('roomSize', 'security')]: 1 / 2,
+      [pairKey('roomSize', 'publicFacilities')]: 1 / 2,
+      [pairKey('facilities', 'security')]: 1,
+      [pairKey('facilities', 'publicFacilities')]: 1 / 2,
+      [pairKey('security', 'publicFacilities')]: 1 / 2,
+    },
+    subPairs: {
+      publicFacilities: {
+        [pairKey('busStops', 'healthFacilities')]: 2,
+        [pairKey('busStops', 'masjidNearby')]: 2,
+        [pairKey('busStops', 'warungNearby')]: 1 / 2,
+        [pairKey('healthFacilities', 'masjidNearby')]: 1,
+        [pairKey('healthFacilities', 'warungNearby')]: 1 / 4,
+        [pairKey('masjidNearby', 'warungNearby')]: 1 / 4,
+      },
+    },
+  },
+  {
+    id: 'proximity-comfort',
+    name: 'Proximity & Comfort',
+    description: 'Prioritizes minimal commute to UGM, modern room facilities, security, and healthcare access.',
+    level1Pairs: {
+      [pairKey('monthlyRent', 'distanceToUgm')]: 1 / 5,
+      [pairKey('monthlyRent', 'roomSize')]: 1 / 2,
+      [pairKey('monthlyRent', 'facilities')]: 1 / 4,
+      [pairKey('monthlyRent', 'security')]: 1 / 4,
+      [pairKey('monthlyRent', 'publicFacilities')]: 1 / 2,
+      [pairKey('distanceToUgm', 'roomSize')]: 3,
+      [pairKey('distanceToUgm', 'facilities')]: 2,
+      [pairKey('distanceToUgm', 'security')]: 2,
+      [pairKey('distanceToUgm', 'publicFacilities')]: 2,
+      [pairKey('roomSize', 'facilities')]: 1 / 2,
+      [pairKey('roomSize', 'security')]: 1 / 2,
+      [pairKey('roomSize', 'publicFacilities')]: 1,
+      [pairKey('facilities', 'security')]: 1,
+      [pairKey('facilities', 'publicFacilities')]: 2,
+      [pairKey('security', 'publicFacilities')]: 2,
+    },
+    subPairs: {
+      publicFacilities: {
+        [pairKey('busStops', 'healthFacilities')]: 1 / 2,
+        [pairKey('busStops', 'masjidNearby')]: 1,
+        [pairKey('busStops', 'warungNearby')]: 1,
+        [pairKey('healthFacilities', 'masjidNearby')]: 2,
+        [pairKey('healthFacilities', 'warungNearby')]: 2,
+        [pairKey('masjidNearby', 'warungNearby')]: 1,
+      },
+    },
+  },
+];
