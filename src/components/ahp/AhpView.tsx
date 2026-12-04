@@ -101,7 +101,7 @@ export function AhpView() {
         <FormulaBanner
           title="AHP Core Equations"
           slideRef="IDSS 09 · Slides 14–29"
-          formula="Norm_A(i,j) = A(i,j) / Σ_k A(k,j)   |   X(i) = (1/n) Σ_j Norm_A(i,j)   |   CI = (λmax − n)/(n − 1)   |   CR = CI / RI ≤ 0.10"
+          formulaLatex={`\\text{Norm\\_A}(i,j) = \\frac{A(i,j)}{\\sum_{k=1}^{n} A(k,j)} \\qquad X_i = \\frac{1}{n}\\sum_{j=1}^{n} \\text{Norm\\_A}(i,j) \\qquad CI = \\frac{\\lambda_{\\max} - n}{n - 1} \\qquad CR = \\frac{CI}{RI} \\le 0.10`}
         />
       </div>
 

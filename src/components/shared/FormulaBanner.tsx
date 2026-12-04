@@ -1,13 +1,21 @@
 import { BookOpen } from 'lucide-react';
+import { MathTex } from './MathTex';
 
 interface FormulaBannerProps {
   title: string;
-  formula: string;
+  formula?: string;
+  formulaLatex?: string;
   slideRef: string;
   description?: string;
 }
 
-export function FormulaBanner({ title, formula, slideRef, description }: FormulaBannerProps) {
+export function FormulaBanner({
+  title,
+  formula,
+  formulaLatex,
+  slideRef,
+  description,
+}: FormulaBannerProps) {
   return (
     <div className="rounded-xl border border-slate-200 bg-slate-50/90 px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -21,8 +29,12 @@ export function FormulaBanner({ title, formula, slideRef, description }: Formula
           {slideRef}
         </span>
       </div>
-      <div className="mt-1.5 font-mono text-xs font-medium text-slate-800 bg-white border border-slate-200/80 rounded-lg px-3 py-1.5 overflow-x-auto">
-        {formula}
+      <div className="mt-2 bg-white border border-slate-200/80 rounded-lg px-3.5 py-2 text-slate-900 overflow-x-auto">
+        {formulaLatex ? (
+          <MathTex tex={formulaLatex} displayMode className="text-sm" />
+        ) : (
+          <div className="font-mono text-xs font-medium text-slate-800">{formula}</div>
+        )}
       </div>
       {description && <p className="mt-1.5 text-xs text-slate-600">{description}</p>}
     </div>

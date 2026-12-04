@@ -120,7 +120,8 @@ export function TopsisView({ onJumpToAhp }: { onJumpToAhp: () => void }) {
         <FormulaBanner
           title="Vector Normalization"
           slideRef="IDSS 08 · Slide 15"
-          formula="r_ij = x_ij / √( Σ_{i=1..m} x_ij² )   — identical formula for both Benefit and Cost criteria"
+          formulaLatex={`r_{ij} = \\frac{x_{ij}}{\\sqrt{\\sum_{i=1}^{m} x_{ij}^2}}`}
+          description="Identical Euclidean vector normalization applied to both Benefit and Cost criteria."
         />
 
         <div className="space-y-2">
@@ -182,7 +183,7 @@ export function TopsisView({ onJumpToAhp }: { onJumpToAhp: () => void }) {
         <FormulaBanner
           title="Weighted Matrix & Ideal Vectors"
           slideRef="IDSS 08 · Slides 16–18"
-          formula="y_ij = w_j · r_ij   |   Benefit: y_j⁺ = max y_ij, y_j⁻ = min y_ij   |   Cost: y_j⁺ = min y_ij, y_j⁻ = max y_ij"
+          formulaLatex={`y_{ij} = w_j \\cdot r_{ij} \\qquad y_j^+ = \\begin{cases} \\max_i y_{ij} & \\text{(Benefit)} \\\\ \\min_i y_{ij} & \\text{(Cost)} \\end{cases} \\qquad y_j^- = \\begin{cases} \\min_i y_{ij} & \\text{(Benefit)} \\\\ \\max_i y_{ij} & \\text{(Cost)} \\end{cases}`}
         />
         <MatrixTable
           rowHeaders={altLabels}
@@ -222,7 +223,7 @@ export function TopsisView({ onJumpToAhp }: { onJumpToAhp: () => void }) {
         <FormulaBanner
           title="Euclidean Distances & Preference Score"
           slideRef="IDSS 08 · Slides 19–20"
-          formula="D_i⁺ = √Σ(y_j⁺ − y_ij)²   |   D_i⁻ = √Σ(y_ij − y_j⁻)²   |   V_i = D_i⁻ / (D_i⁻ + D_i⁺)  ∈ [0, 1]"
+          formulaLatex={`D_i^+ = \\sqrt{\\sum_{j=1}^{L} (y_j^+ - y_{ij})^2} \\qquad D_i^- = \\sqrt{\\sum_{j=1}^{L} (y_{ij} - y_j^-)^2} \\qquad V_i = \\frac{D_i^-}{D_i^- + D_i^+} \\in [0, 1]`}
         />
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">

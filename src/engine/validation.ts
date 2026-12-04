@@ -152,6 +152,29 @@ export function validateDssState(input: unknown): ValidationResult {
           `Alternative "${rawAlt.name}" has invalid genderType (expected Putra, Putri, or Campur).`
         );
       }
+      if (rawAlt.coordinates !== undefined) {
+        if (
+          !isRecord(rawAlt.coordinates) ||
+          typeof rawAlt.coordinates.lat !== 'number' ||
+          typeof rawAlt.coordinates.lng !== 'number' ||
+          !Number.isFinite(rawAlt.coordinates.lat) ||
+          !Number.isFinite(rawAlt.coordinates.lng) ||
+          rawAlt.coordinates.lat < -90 ||
+          rawAlt.coordinates.lat > 90 ||
+          rawAlt.coordinates.lng < -180 ||
+          rawAlt.coordinates.lng > 180
+        ) {
+          errors.push(`Alternative "${rawAlt.name}" has invalid coordinates.`);
+        }
+      }
+      if (rawAlt.scoreNotes !== undefined) {
+        if (
+          !isRecord(rawAlt.scoreNotes) ||
+          Object.values(rawAlt.scoreNotes).some((v) => typeof v !== 'string')
+        ) {
+          errors.push(`Alternative "${rawAlt.name}" has invalid scoreNotes (must map to strings).`);
+        }
+      }
 
       if (altIds.has(rawAlt.id)) {
         errors.push(`Duplicate alternative id "${rawAlt.id}".`);

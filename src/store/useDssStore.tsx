@@ -139,7 +139,25 @@ function cloneDefaultAlternatives(): KosAlternative[] {
   return DEFAULT_ALTERNATIVES.map((a) => ({
     ...a,
     values: { ...a.values },
+    coordinates: a.coordinates ? { ...a.coordinates } : undefined,
+    scoreNotes: a.scoreNotes ? { ...a.scoreNotes } : undefined,
   }));
+}
+
+function hydrateDefaultMetadata(state: DssState): DssState {
+  const defaultById = Object.fromEntries(DEFAULT_ALTERNATIVES.map((a) => [a.id, a]));
+  return {
+    ...state,
+    alternatives: state.alternatives.map((alt) => {
+      const def = defaultById[alt.id];
+      if (!def) return alt;
+      return {
+        ...alt,
+        coordinates: alt.coordinates ?? (def.coordinates ? { ...def.coordinates } : undefined),
+        scoreNotes: alt.scoreNotes ?? (def.scoreNotes ? { ...def.scoreNotes } : undefined),
+      };
+    }),
+  };
 }
 
 export function createDefaultState(): DssState {
@@ -472,7 +490,7 @@ export function parseImportedState(jsonText: string): { state?: DssState; errors
 export function loadStateFromStorage(raw: string | null): DssState {
   if (!raw) return createDefaultState();
   const parsed = parseImportedState(raw);
-  return parsed.state ?? createDefaultState();
+  return parsed.state ? hydrateDefaultMetadata(parsed.state) : createDefaultState();
 }
 
 export interface DssDerived {

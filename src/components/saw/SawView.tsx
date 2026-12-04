@@ -93,7 +93,7 @@ export function SawView({ onJumpToAhp }: { onJumpToAhp: () => void }) {
         <FormulaBanner
           title="SAW Linear Normalization & Weighted Sum"
           slideRef="IDSS 07 & 08 · Slides 11–12"
-          formula="Benefit: r_ij = x_ij / max_k(x_kj)   |   Cost: r_ij = min_k(x_kj) / x_ij   |   S_i = Σ_{j=1..L} w_j · r_ij"
+          formulaLatex={`r_{ij} = \\begin{cases} \\dfrac{x_{ij}}{\\max_k x_{kj}} & \\text{(Benefit)} \\\\[8pt] \\dfrac{\\min_k x_{kj}}{x_{ij}} & \\text{(Cost)} \\end{cases} \\qquad S_i = \\sum_{j=1}^{L} w_j \\cdot r_{ij}`}
         />
       </div>
 

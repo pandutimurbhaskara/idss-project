@@ -1,6 +1,37 @@
 export type CriterionType = 'benefit' | 'cost';
 export type GenderType = 'Putra' | 'Putri' | 'Campur';
-export type TabId = 'catalog' | 'ahp' | 'topsis' | 'saw' | 'comparison';
+export type TabId = 'catalog' | 'map' | 'ahp' | 'topsis' | 'saw' | 'comparison';
+export type FacilityCategory = 'busStops' | 'healthFacilities' | 'masjidNearby' | 'warungNearby';
+
+export interface GeoCoordinates {
+  lat: number;
+  lng: number;
+}
+
+export interface NearbyPoi {
+  id: string;
+  name: string;
+  category: FacilityCategory;
+  lat: number;
+  lng: number;
+  distanceMeters: number;
+  isRealLandmark: boolean;
+}
+
+export interface ScoringRubricItem {
+  label: string;
+  points: number;
+  detail: string;
+}
+
+export interface ScoringRubric {
+  criterionId: string;
+  code: string;
+  title: string;
+  summary: string;
+  maxScore: number;
+  items: ScoringRubricItem[];
+}
 
 export interface SubCriterion {
   id: string;
@@ -45,6 +76,8 @@ export interface KosAlternative {
   notes: string;
   enabled: boolean;
   values: Record<string, number>;
+  coordinates?: GeoCoordinates;
+  scoreNotes?: Record<string, string>;
 }
 
 /** Upper-triangle pairwise judgments keyed by `${idA}__${idB}` storing Saaty values in [1/9, 9]. */

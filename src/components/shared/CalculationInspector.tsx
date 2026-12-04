@@ -1,5 +1,6 @@
 import { Calculator, X } from 'lucide-react';
 import type { CellExplanation } from '../../engine/explanations';
+import { MathTex } from './MathTex';
 
 interface CalculationInspectorProps {
   explanation: CellExplanation;
@@ -17,7 +18,7 @@ export function CalculationInspector({ explanation, onClose }: CalculationInspec
           <div>
             <div className="text-xs font-bold text-[#0F2A4A]">{explanation.title}</div>
             <div className="text-[10px] font-medium uppercase tracking-wide text-slate-500">
-              Step-by-step cell calculation breakdown
+              Step-by-step LaTeX calculation breakdown
             </div>
           </div>
         </div>
@@ -32,27 +33,27 @@ export function CalculationInspector({ explanation, onClose }: CalculationInspec
       </div>
 
       <div className="mt-3 grid grid-cols-1 md:grid-cols-12 gap-2.5 text-xs">
-        <div className="md:col-span-4 rounded-lg border border-slate-200 bg-white px-3 py-2">
-          <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+        <div className="md:col-span-4 rounded-lg border border-slate-200 bg-white px-3 py-2.5 overflow-x-auto">
+          <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400 mb-1">
             Formula
           </div>
-          <div className="mt-1 font-mono text-xs font-semibold text-[#0F2A4A] break-words">
-            {explanation.formula}
-          </div>
+          <MathTex tex={explanation.formulaLatex} displayMode className="text-sm text-[#0F2A4A]" />
         </div>
 
-        <div className="md:col-span-6 rounded-lg border border-slate-200 bg-white px-3 py-2">
-          <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+        <div className="md:col-span-6 rounded-lg border border-slate-200 bg-white px-3 py-2.5 overflow-x-auto">
+          <div className="text-[10px] font-bold uppercase tracking-wide text-slate-400 mb-1">
             Numerical Substitution
           </div>
-          <div className="mt-1 font-mono text-xs text-slate-800 break-all leading-relaxed">
-            {explanation.substitution}
-          </div>
+          <MathTex
+            tex={explanation.substitutionLatex}
+            displayMode
+            className="text-xs text-slate-900"
+          />
         </div>
 
-        <div className="md:col-span-2 rounded-lg border border-amber-300 bg-amber-50/80 px-3 py-2 flex flex-col justify-center">
+        <div className="md:col-span-2 rounded-lg border border-amber-300 bg-amber-50/80 px-3 py-2.5 flex flex-col justify-center">
           <div className="text-[10px] font-bold uppercase tracking-wide text-amber-900">Result</div>
-          <div className="mt-0.5 font-mono text-sm font-bold text-[#0F2A4A] tabular-nums">
+          <div className="mt-0.5 font-mono text-base font-bold text-[#0F2A4A] tabular-nums">
             {explanation.result}
           </div>
         </div>

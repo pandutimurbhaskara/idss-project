@@ -133,6 +133,13 @@ export const DEFAULT_ALTERNATIVES: KosAlternative[] = [
     genderType: 'Campur',
     notes: 'Walking distance to UGM core & GMC; older building with compact rooms.',
     enabled: true,
+    coordinates: { lat: -7.7682, lng: 110.3765 },
+    scoreNotes: {
+      facilities:
+        'Fan room (+0.5), clean shared bath (+1.0), stable Wi-Fi (+1.5), furnished desk/bed (+1.5), shared kitchen (+1.0), covered bike parking (+1.0) = 6.5/10.',
+      security:
+        'Entry CCTV (+1.5), locked night gate (+1.5), moderate Sekip student activity (+1.5), clean corridors (+1.5), well-lit paved street (+1.5) = 7.5/10.',
+    },
     values: {
       monthlyRent: 1150000,
       distanceToUgm: 0.35,
@@ -153,6 +160,13 @@ export const DEFAULT_ALTERNATIVES: KosAlternative[] = [
     genderType: 'Putra',
     notes: 'Popular near Teknik & FMIPA; lively student neighborhood with plenty of warung.',
     enabled: true,
+    coordinates: { lat: -7.7652, lng: 110.3768 },
+    scoreNotes: {
+      facilities:
+        'AC (+2.0), private en-suite bath (+2.0), fast Wi-Fi (+1.5), furnished desk/wardrobe (+1.5), covered motorcycle parking (+1.0) = 8.0/10.',
+      security:
+        '24h CCTV (+2.0), gated access with caretaker (+1.5), lively student alley (+1.5), well-maintained building (+1.5), well-lit flood-free road (+1.5) = 8.0/10.',
+    },
     values: {
       monthlyRent: 1350000,
       distanceToUgm: 0.6,
@@ -173,6 +187,13 @@ export const DEFAULT_ALTERNATIVES: KosAlternative[] = [
     genderType: 'Putri',
     notes: 'Quiet, secure alley next to FKKMK & RSUP Dr. Sardjito; strong healthcare proximity.',
     enabled: true,
+    coordinates: { lat: -7.7695, lng: 110.3735 },
+    scoreNotes: {
+      facilities:
+        'AC (+2.0), private bath (+2.0), high-speed Wi-Fi (+1.5), furnished room (+1.5), shared kitchen/laundry (+1.0), bike parking (+0.5) = 8.5/10.',
+      security:
+        '24h multi-point CCTV (+2.5), guarded gate & keycard (+2.0), quiet Sendowo study alley (+2.0), spotless maintenance (+1.5), well-lit lane (+1.0) = 9.0/10.',
+    },
     values: {
       monthlyRent: 1650000,
       distanceToUgm: 0.5,
@@ -193,6 +214,13 @@ export const DEFAULT_ALTERNATIVES: KosAlternative[] = [
     genderType: 'Campur',
     notes: 'Modern exclusive rooms with AC, water heater, CCTV, and strong Trans Jogja access.',
     enabled: true,
+    coordinates: { lat: -7.7568, lng: 110.3822 },
+    scoreNotes: {
+      facilities:
+        'AC (+2.0), private bath (+2.0), fiber Wi-Fi (+1.5), full modern furniture (+1.5), water heater (+1.0), pantry/laundry (+1.0), car & bike parking (+0.5) = 9.5/10.',
+      security:
+        '24h multi-angle CCTV (+2.5), smart keycard + night guard (+2.0), quiet sound-insulated rooms (+2.0), routine housekeeping (+1.5), bright main corridor (+1.5) = 9.5/10.',
+    },
     values: {
       monthlyRent: 2250000,
       distanceToUgm: 1.8,
@@ -213,6 +241,13 @@ export const DEFAULT_ALTERNATIVES: KosAlternative[] = [
     genderType: 'Putra',
     notes: 'Affordable kos near FEB, Psikologi, and Lembah UGM; modest facilities.',
     enabled: true,
+    coordinates: { lat: -7.772, lng: 110.3848 },
+    scoreNotes: {
+      facilities:
+        'Fan room (+0.5), shared bath (+1.0), standard Wi-Fi (+1.5), basic bed/desk (+1.0), shared kitchen (+1.0), covered bike parking (+1.0) = 6.0/10.',
+      security:
+        'Entry CCTV (+1.5), padlocked gate (+1.5), calm residential Klebengan (+1.5), tidy upkeep (+1.5), lit neighborhood street (+1.0) = 7.0/10.',
+    },
     values: {
       monthlyRent: 950000,
       distanceToUgm: 0.8,
@@ -233,6 +268,13 @@ export const DEFAULT_ALTERNATIVES: KosAlternative[] = [
     genderType: 'Putri',
     notes: 'Balanced value on UGM–UNY border with fast Wi-Fi and clean shared kitchen.',
     enabled: true,
+    coordinates: { lat: -7.7745, lng: 110.3878 },
+    scoreNotes: {
+      facilities:
+        'AC (+2.0), private bath (+1.8), fast Wi-Fi (+1.5), furnished desk/wardrobe (+1.2), shared kitchen (+0.8), bike parking (+0.5) = 7.8/10.',
+      security:
+        '24h CCTV (+2.2), resident key gate (+1.8), calm UGM–UNY border street (+1.5), clean common rooms (+1.5), well-lit drainage (+1.2) = 8.2/10.',
+    },
     values: {
       monthlyRent: 1250000,
       distanceToUgm: 1.2,
@@ -253,6 +295,13 @@ export const DEFAULT_ALTERNATIVES: KosAlternative[] = [
     genderType: 'Putra',
     notes: 'Lowest monthly rent option near Pogung–Jakal corridor; fan room & shared bath.',
     enabled: true,
+    coordinates: { lat: -7.7615, lng: 110.3752 },
+    scoreNotes: {
+      facilities:
+        'Fan only (+0.5), shared bath (+1.0), basic Wi-Fi (+1.0), minimal bed/table (+1.0), shared sink (+0.5), open motorcycle parking (+1.0) = 5.0/10.',
+      security:
+        'On-site caretaker (+1.5), manual locked gate (+1.5), dense lively alley (+1.0), basic cleanliness (+1.5), standard street lighting (+1.0) = 6.5/10.',
+    },
     values: {
       monthlyRent: 750000,
       distanceToUgm: 1.1,
@@ -273,6 +322,13 @@ export const DEFAULT_ALTERNATIVES: KosAlternative[] = [
     genderType: 'Campur',
     notes: 'Spacious studio-style room in vibrant culinary corridor; farthest commute to UGM.',
     enabled: true,
+    coordinates: { lat: -7.7678, lng: 110.3998 },
+    scoreNotes: {
+      facilities:
+        'AC (+2.0), private bath (+2.0), fast Wi-Fi (+1.5), studio furniture (+1.5), water heater (+1.0), pantry & covered parking (+1.0) = 9.0/10.',
+      security:
+        '24h CCTV (+2.5), guarded compound gate (+2.0), quiet setback off Gejayan road (+1.5), clean garden (+1.5), flood-free lit access (+1.0) = 8.5/10.',
+    },
     values: {
       monthlyRent: 1850000,
       distanceToUgm: 2.5,

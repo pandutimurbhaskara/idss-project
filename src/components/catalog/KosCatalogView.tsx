@@ -3,6 +3,7 @@ import {
   Bus,
   Cross,
   Edit3,
+  Info,
   Landmark,
   MapPin,
   Plus,
@@ -11,12 +12,15 @@ import {
   Trash2,
   Trophy,
   Utensils,
+  X,
 } from 'lucide-react';
 import { getNextAlternativeIdAndCode, useDss } from '../../store/useDssStore';
 import type { GenderType, KosAlternative, LeafCriterion } from '../../types/dss';
+import { SCORING_RUBRICS } from '../../data/scoringRubrics';
 import { RankBadge } from '../shared/RankBadge';
 import { KosFormModal } from './KosFormModal';
 import { CriteriaManagerModal } from './CriteriaManagerModal';
+import { ScoringRubricPanel } from './ScoringRubricPanel';
 
 function formatLeafValue(leaf: LeafCriterion, val: number): string {
   if (leaf.id === 'monthlyRent') return `Rp ${Math.round(val).toLocaleString('id-ID')}`;
@@ -33,7 +37,15 @@ const SUB_BADGE_STYLE: Record<string, { bg: string; icon: typeof Bus }> = {
   warungNearby: { bg: 'bg-amber-50 border-amber-200/80 text-amber-800', icon: Utensils },
 };
 
-export function KosCatalogView({ onNavigateToComparison }: { onNavigateToComparison: () => void }) {
+interface KosCatalogViewProps {
+  onNavigateToComparison: () => void;
+  onInspectOnMap: (altId: string) => void;
+}
+
+export function KosCatalogView({
+  onNavigateToComparison,
+  onInspectOnMap,
+}: KosCatalogViewProps) {
   const { state, dispatch, derived } = useDss();
   const [search, setSearch] = useState('');
   const [areaFilter, setAreaFilter] = useState('ALL');
@@ -41,6 +53,10 @@ export function KosCatalogView({ onNavigateToComparison }: { onNavigateToCompari
   const [editingKos, setEditingKos] = useState<KosAlternative | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showCriteriaModal, setShowCriteriaModal] = useState(false);
+  const [scoreInspect, setScoreInspect] = useState<{
+    altId: string;
+    criterionId: 'facilities' | 'security';
+  } | null>(null);
 
   const areas = useMemo(
     () => Array.from(new Set(state.alternatives.map((a) => a.area))).sort(),
@@ -94,6 +110,10 @@ export function KosCatalogView({ onNavigateToComparison }: { onNavigateToCompari
     [state.criteria]
   );
 
+  const inspectedAlt = scoreInspect
+    ? state.alternatives.find((a) => a.id === scoreInspect.altId) ?? null
+    : null;
+
   return (
     <div className="space-y-5">
       {/* KPI Header */}
@@ -128,7 +148,7 @@ export function KosCatalogView({ onNavigateToComparison }: { onNavigateToCompari
             </span>
           </div>
           <p className="mt-1 text-[11px] text-slate-500">
-            All columns &amp; walking-radius badges sync dynamically with Manage Criteria.
+            Click any C4/C5 score for its verbal &amp; quantitative reasoning.
           </p>
         </div>
 
@@ -162,6 +182,9 @@ export function KosCatalogView({ onNavigateToComparison }: { onNavigateToCompari
           )}
         </button>
       </div>
+
+      {/* C4 & C5 Quantitative Rubric Guide */}
+      <ScoringRubricPanel />
 
       {/* Controls Bar */}
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
@@ -301,6 +324,40 @@ export function KosCatalogView({ onNavigateToComparison }: { onNavigateToCompari
 
                     {mainLeaves.map((leaf) => {
                       const val = alt.values[leaf.id];
+                      const isRubricLeaf = leaf.id === 'facilities' || leaf.id === 'security';
+                      const isSelectedNote =
+                        scoreInspect?.altId === alt.id && scoreInspect.criterionId === leaf.id;
+
+                      if (isRubricLeaf) {
+                        const critKey = leaf.id as 'facilities' | 'security';
+                        return (
+                          <td
+                            key={leaf.id}
+                            className="px-3 py-3 text-right whitespace-nowrap"
+                          >
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setScoreInspect((prev) =>
+                                  prev && prev.altId === alt.id && prev.criterionId === critKey
+                                    ? null
+                                    : { altId: alt.id, criterionId: critKey }
+                                )
+                              }
+                              title="Click to inspect score reasoning & rubric"
+                              className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 font-mono text-xs tabular-nums transition ${
+                                isSelectedNote
+                                  ? 'bg-[#0F2A4A] text-amber-200 font-bold ring-1 ring-[#C99700]'
+                                  : 'bg-slate-50 text-slate-800 hover:bg-amber-50 hover:text-[#0F2A4A] border border-slate-200/80'
+                              }`}
+                            >
+                              <span>{typeof val === 'number' ? formatLeafValue(leaf, val) : '—'}</span>
+                              <Info className="h-3 w-3 opacity-70" />
+                            </button>
+                          </td>
+                        );
+                      }
+
                       return (
                         <td
                           key={leaf.id}
@@ -357,8 +414,16 @@ export function KosCatalogView({ onNavigateToComparison }: { onNavigateToCompari
                     <td className="px-3 py-3 text-right whitespace-nowrap">
                       <button
                         type="button"
+                        onClick={() => onInspectOnMap(alt.id)}
+                        className="rounded-lg p-1.5 text-slate-500 hover:bg-amber-50 hover:text-[#0F2A4A]"
+                        title="View kos & 500m radius on UGM Map"
+                      >
+                        <MapPin className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => setEditingKos(alt)}
-                        className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-[#0F2A4A]"
+                        className="ml-0.5 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-[#0F2A4A]"
                         title="Edit kos"
                       >
                         <Edit3 className="h-3.5 w-3.5" />
@@ -368,7 +433,7 @@ export function KosCatalogView({ onNavigateToComparison }: { onNavigateToCompari
                         onClick={() =>
                           dispatch({ type: 'DELETE_ALTERNATIVE', alternativeId: alt.id })
                         }
-                        className="ml-1 rounded-lg p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600"
+                        className="ml-0.5 rounded-lg p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600"
                         title="Delete kos"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -392,7 +457,44 @@ export function KosCatalogView({ onNavigateToComparison }: { onNavigateToCompari
           </table>
         </div>
 
-        {/* Walking Radius Legend (shown only when any default walking-radius sub-criteria exist) */}
+        {/* Inline C4/C5 Score Reasoning Popover Card */}
+        {scoreInspect && inspectedAlt && (
+          <div className="mt-3 rounded-xl border border-[#0F2A4A]/25 bg-gradient-to-br from-amber-50/60 via-white to-slate-50 p-4 shadow-xs">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded bg-[#0F2A4A] px-2 py-0.5 font-mono text-[11px] font-bold text-amber-200">
+                    {SCORING_RUBRICS[scoreInspect.criterionId].code}
+                  </span>
+                  <span className="text-xs font-bold text-[#0F2A4A]">
+                    {inspectedAlt.code} · {inspectedAlt.name} —{' '}
+                    {scoreInspect.criterionId === 'facilities'
+                      ? 'Room & Building Facilities'
+                      : 'Security & Environment'}{' '}
+                    Score:{' '}
+                    <span className="font-mono">
+                      {(inspectedAlt.values[scoreInspect.criterionId] ?? 0).toFixed(1)} / 10
+                    </span>
+                  </span>
+                </div>
+                <p className="mt-1.5 text-xs text-slate-800 leading-relaxed">
+                  {inspectedAlt.scoreNotes?.[scoreInspect.criterionId] ||
+                    'No custom reasoning note provided yet. Click Edit on this kos to document the verbal & quantitative breakdown.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setScoreInspect(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+                aria-label="Close score reasoning"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Walking Radius Legend */}
         {parentGroups.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-4 text-[11px] text-slate-500">
             <span className="font-semibold text-slate-700">Walking-Radius Legend:</span>

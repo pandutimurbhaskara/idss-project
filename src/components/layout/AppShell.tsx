@@ -6,6 +6,7 @@ import {
   Compass,
   Scale,
   GraduationCap,
+  Map as MapIcon,
 } from 'lucide-react';
 import type { TabId } from '../../types/dss';
 import { TopStatusBar } from './TopStatusBar';
@@ -23,33 +24,40 @@ const NAV_ITEMS: NavItem[] = [
     id: 'catalog',
     step: '01',
     label: 'Kos & Criteria',
-    subtitle: 'UGM dataset & CRUD',
+    subtitle: 'UGM dataset & rubrics',
     icon: Building2,
   },
   {
-    id: 'ahp',
+    id: 'map',
     step: '02',
+    label: 'UGM Map',
+    subtitle: 'Locations & 500m POIs',
+    icon: MapIcon,
+  },
+  {
+    id: 'ahp',
+    step: '03',
     label: 'AHP Weighting',
     subtitle: 'Pairwise, CRH₂ & Rank',
     icon: Scale,
   },
   {
     id: 'topsis',
-    step: '03',
+    step: '04',
     label: 'TOPSIS Analysis',
     subtitle: 'Ideal distance (5 steps)',
     icon: Compass,
   },
   {
     id: 'saw',
-    step: '04',
+    step: '05',
     label: 'SAW Analysis',
     subtitle: 'Linear weighted sum',
     icon: Calculator,
   },
   {
     id: 'comparison',
-    step: '05',
+    step: '06',
     label: 'Compare & What-If',
     subtitle: 'Charts, ρ & sensitivity',
     icon: BarChart3,
