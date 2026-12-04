@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { X, AlertCircle } from 'lucide-react';
 import type { GenderType, KosAlternative, LeafCriterion } from '../../types/dss';
-import { validateAlternativeValues } from '../../engine/validation';
+import { parseFormNumericValues } from '../../store/useDssStore';
 
 interface KosFormModalProps {
   initial?: KosAlternative | null;
+  nextId: string;
   nextCode: string;
   leafCriteria: LeafCriterion[];
   onSave: (alt: KosAlternative) => void;
@@ -41,6 +42,7 @@ function buildInitialValues(
 
 export function KosFormModal({
   initial,
+  nextId,
   nextCode,
   leafCriteria,
   onSave,
@@ -65,28 +67,23 @@ export function KosFormModal({
     if (!name.trim()) errs.push('Kos name is required.');
     if (!area.trim()) errs.push('Area / neighborhood is required.');
 
-    const numericValues: Record<string, number> = {};
-    for (const leaf of leafCriteria) {
-      const parsed = Number(rawValues[leaf.id]);
-      numericValues[leaf.id] = parsed;
-    }
+    const parsed = parseFormNumericValues(rawValues, leafCriteria);
+    errs.push(...parsed.errors);
 
-    errs.push(...validateAlternativeValues(numericValues, leafCriteria));
     if (errs.length > 0) {
       setErrors(errs);
       return;
     }
 
-    const id = initial?.id ?? nextCode;
     onSave({
-      id,
+      id: initial?.id ?? nextId,
       code: initial?.code ?? nextCode,
       name: name.trim(),
       area: area.trim(),
       genderType,
       notes: notes.trim(),
       enabled: initial?.enabled ?? true,
-      values: numericValues,
+      values: parsed.values,
     });
   };
 
@@ -200,6 +197,8 @@ export function KosFormModal({
                   <input
                     type="number"
                     step="any"
+                    min={leaf.min ?? (leaf.type === 'benefit' ? 0 : undefined)}
+                    max={leaf.max}
                     value={rawValues[leaf.id] ?? ''}
                     onChange={(e) =>
                       setRawValues((prev) => ({ ...prev, [leaf.id]: e.target.value }))
@@ -218,7 +217,7 @@ export function KosFormModal({
                 Nearby Public Facilities (~500m Walking Radius)
               </h3>
               <p className="text-[11px] text-slate-500 mb-3">
-                Count of nearby bus stops, health facilities, masjid, and warung/restaurants within walking distance.
+                Count of nearby public amenities within walking distance.
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {subLeaves.map((leaf) => (
@@ -229,8 +228,8 @@ export function KosFormModal({
                     <input
                       type="number"
                       step="1"
-                      min="0"
-                      value={rawValues[leaf.id] ?? '0'}
+                      min={0}
+                      value={rawValues[leaf.id] ?? ''}
                       onChange={(e) =>
                         setRawValues((prev) => ({ ...prev, [leaf.id]: e.target.value }))
                       }

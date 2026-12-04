@@ -160,7 +160,7 @@ export function AppShell({ activeTab, onSelectTab, children }: AppShellProps) {
       </div>
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col lg:pl-64 min-w-0">
+      <div className="flex-1 flex flex-col lg:pl-64 print:pl-0 min-w-0">
         <TopStatusBar onJumpToAhp={() => onSelectTab('ahp')} />
         <main className="flex-1 p-4 lg:p-6 max-w-7xl w-full mx-auto">{children}</main>
       </div>

@@ -9,7 +9,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { useDss } from '../../store/useDssStore';
+import { formatConsistencyWarning, useDss } from '../../store/useDssStore';
 import { FormulaBanner } from '../shared/FormulaBanner';
 import { MatrixTable } from '../shared/MatrixTable';
 import { RankBadge } from '../shared/RankBadge';
@@ -68,10 +68,7 @@ export function SawView({ onJumpToAhp }: { onJumpToAhp: () => void }) {
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-950">
             <div className="flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
-              <span>
-                AHP weights are currently inconsistent (CRH₂ ={' '}
-                <strong className="font-mono">{hierarchy.crh2.toFixed(4)}</strong> &gt; 0.10).
-              </span>
+              <span>{formatConsistencyWarning(hierarchy)}</span>
             </div>
             <button
               type="button"

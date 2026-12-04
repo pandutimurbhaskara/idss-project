@@ -12,15 +12,26 @@ import {
   Trophy,
   Utensils,
 } from 'lucide-react';
-import { useDss } from '../../store/useDssStore';
-import type { GenderType, KosAlternative } from '../../types/dss';
+import { getNextAlternativeIdAndCode, useDss } from '../../store/useDssStore';
+import type { GenderType, KosAlternative, LeafCriterion } from '../../types/dss';
 import { RankBadge } from '../shared/RankBadge';
 import { KosFormModal } from './KosFormModal';
 import { CriteriaManagerModal } from './CriteriaManagerModal';
 
-function formatIdr(amount: number): string {
-  return `Rp ${Math.round(amount).toLocaleString('id-ID')}`;
+function formatLeafValue(leaf: LeafCriterion, val: number): string {
+  if (leaf.id === 'monthlyRent') return `Rp ${Math.round(val).toLocaleString('id-ID')}`;
+  if (leaf.id === 'distanceToUgm') return `${val.toFixed(2)} km`;
+  if (leaf.id === 'roomSize') return `${val} m²`;
+  if (leaf.max === 10) return `${val.toFixed(1)}/10`;
+  return Number.isInteger(val) ? String(val) : val.toFixed(2);
 }
+
+const SUB_BADGE_STYLE: Record<string, { bg: string; icon: typeof Bus }> = {
+  busStops: { bg: 'bg-sky-50 border-sky-200/80 text-sky-800', icon: Bus },
+  healthFacilities: { bg: 'bg-rose-50 border-rose-200/80 text-rose-800', icon: Cross },
+  masjidNearby: { bg: 'bg-emerald-50 border-emerald-200/80 text-emerald-800', icon: Landmark },
+  warungNearby: { bg: 'bg-amber-50 border-amber-200/80 text-amber-800', icon: Utensils },
+};
 
 export function KosCatalogView({ onNavigateToComparison }: { onNavigateToComparison: () => void }) {
   const { state, dispatch, derived } = useDss();
@@ -68,26 +79,20 @@ export function KosCatalogView({ onNavigateToComparison }: { onNavigateToCompari
     return state.alternatives.find((a) => a.id === winnerId) ?? null;
   }, [derived.comparison, state.alternatives]);
 
-  const nextCode = useMemo(() => {
-    const nums = state.alternatives
-      .map((a) => Number(a.code.replace(/^A/i, '')))
-      .filter((n) => Number.isFinite(n));
-    const maxNum = nums.length > 0 ? Math.max(...nums) : 0;
-    return `A${maxNum + 1}`;
-  }, [state.alternatives]);
+  const nextIdentity = useMemo(
+    () => getNextAlternativeIdAndCode(state.alternatives),
+    [state.alternatives]
+  );
 
-  const standardIds = new Set([
-    'monthlyRent',
-    'distanceToUgm',
-    'roomSize',
-    'facilities',
-    'security',
-    'busStops',
-    'healthFacilities',
-    'masjidNearby',
-    'warungNearby',
-  ]);
-  const customLeaves = derived.leafCriteria.filter((l) => !standardIds.has(l.id));
+  const mainLeaves = useMemo(
+    () => derived.leafCriteria.filter((l) => !l.parentId),
+    [derived.leafCriteria]
+  );
+
+  const parentGroups = useMemo(
+    () => state.criteria.filter((c) => c.subCriteria && c.subCriteria.length > 0),
+    [state.criteria]
+  );
 
   return (
     <div className="space-y-5">
@@ -123,7 +128,7 @@ export function KosCatalogView({ onNavigateToComparison }: { onNavigateToCompari
             </span>
           </div>
           <p className="mt-1 text-[11px] text-slate-500">
-            Includes 500m walking-radius Bus Stops, Health, Masjid &amp; Warung counts.
+            All columns &amp; walking-radius badges sync dynamically with Manage Criteria.
           </p>
         </div>
 
@@ -218,21 +223,31 @@ export function KosCatalogView({ onNavigateToComparison }: { onNavigateToCompari
           </div>
         </div>
 
-        {/* Kos Table */}
+        {/* Dynamic Kos Table */}
         <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200">
           <table className="w-full border-collapse text-left text-xs">
             <thead>
               <tr className="bg-[#0F2A4A] text-white">
                 <th className="px-3 py-2.5 text-center w-10">Use</th>
                 <th className="px-3 py-2.5">Kos Alternative</th>
-                <th className="px-3 py-2.5 text-right whitespace-nowrap">Rent (Cost)</th>
-                <th className="px-3 py-2.5 text-right whitespace-nowrap">UGM Dist</th>
-                <th className="px-3 py-2.5 text-right whitespace-nowrap">Room</th>
-                <th className="px-3 py-2.5 text-right whitespace-nowrap">Fac / Sec</th>
-                <th className="px-3 py-2.5 whitespace-nowrap">Public Facilities (500m)</th>
-                {customLeaves.map((cl) => (
-                  <th key={cl.id} className="px-3 py-2.5 text-right whitespace-nowrap">
-                    {cl.code} {cl.name}
+                {mainLeaves.map((leaf) => (
+                  <th key={leaf.id} className="px-3 py-2.5 text-right whitespace-nowrap">
+                    <div>
+                      <span className="font-mono text-amber-200 mr-1">{leaf.code}</span>
+                      {leaf.name}
+                    </div>
+                    <div className="text-[10px] font-normal text-slate-300 capitalize">
+                      {leaf.type} · {leaf.unit}
+                    </div>
+                  </th>
+                ))}
+                {parentGroups.map((parent) => (
+                  <th key={parent.id} className="px-3 py-2.5 whitespace-nowrap">
+                    <div>
+                      <span className="font-mono text-amber-200 mr-1">{parent.code}</span>
+                      {parent.name}
+                    </div>
+                    <div className="text-[10px] font-normal text-slate-300">{parent.unit}</div>
                   </th>
                 ))}
                 <th className="px-3 py-2.5 text-center whitespace-nowrap">AHP / TOPSIS / SAW</th>
@@ -260,7 +275,7 @@ export function KosCatalogView({ onNavigateToComparison }: { onNavigateToCompari
                         aria-label={`Include ${alt.name}`}
                       />
                     </td>
-                    <td className="px-3 py-3 min-w-[210px]">
+                    <td className="px-3 py-3 min-w-[200px]">
                       <div className="flex items-center gap-2">
                         <span className="rounded bg-[#0F2A4A]/10 px-1.5 py-0.5 font-mono text-[11px] font-bold text-[#0F2A4A]">
                           {alt.code}
@@ -283,64 +298,49 @@ export function KosCatalogView({ onNavigateToComparison }: { onNavigateToCompari
                         </p>
                       )}
                     </td>
-                    <td className="px-3 py-3 text-right font-mono font-medium text-slate-800 whitespace-nowrap tabular-nums">
-                      {alt.values.monthlyRent !== undefined
-                        ? formatIdr(alt.values.monthlyRent)
-                        : '—'}
-                    </td>
-                    <td className="px-3 py-3 text-right font-mono text-slate-700 whitespace-nowrap tabular-nums">
-                      {alt.values.distanceToUgm !== undefined
-                        ? `${alt.values.distanceToUgm.toFixed(2)} km`
-                        : '—'}
-                    </td>
-                    <td className="px-3 py-3 text-right font-mono text-slate-700 whitespace-nowrap tabular-nums">
-                      {alt.values.roomSize !== undefined ? `${alt.values.roomSize} m²` : '—'}
-                    </td>
-                    <td className="px-3 py-3 text-right font-mono text-slate-700 whitespace-nowrap tabular-nums">
-                      {alt.values.facilities !== undefined && alt.values.security !== undefined
-                        ? `${alt.values.facilities.toFixed(1)} / ${alt.values.security.toFixed(1)}`
-                        : '—'}
-                    </td>
-                    <td className="px-3 py-3">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span
-                          className="inline-flex items-center gap-1 rounded-md bg-sky-50 border border-sky-200/80 px-1.5 py-0.5 font-mono text-[11px] text-sky-800"
-                          title="Bus stops within 500m"
+
+                    {mainLeaves.map((leaf) => {
+                      const val = alt.values[leaf.id];
+                      return (
+                        <td
+                          key={leaf.id}
+                          className="px-3 py-3 text-right font-mono text-slate-800 whitespace-nowrap tabular-nums"
                         >
-                          <Bus className="h-3 w-3" />
-                          {alt.values.busStops ?? 0}
-                        </span>
-                        <span
-                          className="inline-flex items-center gap-1 rounded-md bg-rose-50 border border-rose-200/80 px-1.5 py-0.5 font-mono text-[11px] text-rose-800"
-                          title="Health facilities within 500m"
-                        >
-                          <Cross className="h-3 w-3" />
-                          {alt.values.healthFacilities ?? 0}
-                        </span>
-                        <span
-                          className="inline-flex items-center gap-1 rounded-md bg-emerald-50 border border-emerald-200/80 px-1.5 py-0.5 font-mono text-[11px] text-emerald-800"
-                          title="Masjid nearby within 500m"
-                        >
-                          <Landmark className="h-3 w-3" />
-                          {alt.values.masjidNearby ?? 0}
-                        </span>
-                        <span
-                          className="inline-flex items-center gap-1 rounded-md bg-amber-50 border border-amber-200/80 px-1.5 py-0.5 font-mono text-[11px] text-amber-800"
-                          title="Restaurants & warung within 500m"
-                        >
-                          <Utensils className="h-3 w-3" />
-                          {alt.values.warungNearby ?? 0}
-                        </span>
-                      </div>
-                    </td>
-                    {customLeaves.map((cl) => (
-                      <td
-                        key={cl.id}
-                        className="px-3 py-3 text-right font-mono text-slate-700 tabular-nums"
-                      >
-                        {alt.values[cl.id] ?? 0}
+                          {typeof val === 'number' ? formatLeafValue(leaf, val) : '—'}
+                        </td>
+                      );
+                    })}
+
+                    {parentGroups.map((parent) => (
+                      <td key={parent.id} className="px-3 py-3">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {(parent.subCriteria ?? []).map((sub) => {
+                            const style = SUB_BADGE_STYLE[sub.id];
+                            const Icon = style?.icon;
+                            const val = alt.values[sub.id] ?? 0;
+                            return (
+                              <span
+                                key={sub.id}
+                                className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[11px] ${
+                                  style?.bg ?? 'bg-slate-50 border-slate-200 text-slate-700'
+                                }`}
+                                title={`${sub.code} ${sub.name} (${sub.unit})`}
+                              >
+                                {Icon ? (
+                                  <Icon className="h-3 w-3" />
+                                ) : (
+                                  <span className="text-[10px] font-sans font-semibold">
+                                    {sub.name.slice(0, 3)}:
+                                  </span>
+                                )}
+                                {val}
+                              </span>
+                            );
+                          })}
+                        </div>
                       </td>
                     ))}
+
                     <td className="px-3 py-3">
                       {alt.enabled && ranks ? (
                         <div className="flex items-center justify-center gap-1">
@@ -349,7 +349,9 @@ export function KosCatalogView({ onNavigateToComparison }: { onNavigateToCompari
                           <RankBadge rank={ranks.saw} compact />
                         </div>
                       ) : (
-                        <div className="text-center text-[11px] text-slate-400">Excluded</div>
+                        <div className="text-center text-[11px] text-slate-400">
+                          {alt.enabled ? 'Need ≥2 kos' : 'Excluded'}
+                        </div>
                       )}
                     </td>
                     <td className="px-3 py-3 text-right whitespace-nowrap">
@@ -378,7 +380,10 @@ export function KosCatalogView({ onNavigateToComparison }: { onNavigateToCompari
 
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={10 + customLeaves.length} className="px-4 py-8 text-center text-slate-500">
+                  <td
+                    colSpan={4 + mainLeaves.length + parentGroups.length}
+                    className="px-4 py-8 text-center text-slate-500"
+                  >
                     No kos match your current filter. Try clearing the search or adding a new kos.
                   </td>
                 </tr>
@@ -387,27 +392,28 @@ export function KosCatalogView({ onNavigateToComparison }: { onNavigateToCompari
           </table>
         </div>
 
-        {/* Walking Radius Legend */}
-        <div className="mt-3 flex flex-wrap items-center gap-4 text-[11px] text-slate-500">
-          <span className="font-semibold text-slate-700">500m Walking-Radius Legend:</span>
-          <span className="inline-flex items-center gap-1">
-            <Bus className="h-3 w-3 text-sky-600" /> Bus Stops (Trans Jogja)
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <Cross className="h-3 w-3 text-rose-600" /> Health Facilities (Clinics/GMC/Sardjito)
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <Landmark className="h-3 w-3 text-emerald-600" /> Masjid / Musholla
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <Utensils className="h-3 w-3 text-amber-600" /> Restaurants &amp; Warung
-          </span>
-        </div>
+        {/* Walking Radius Legend (shown only when any default walking-radius sub-criteria exist) */}
+        {parentGroups.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-4 text-[11px] text-slate-500">
+            <span className="font-semibold text-slate-700">Walking-Radius Legend:</span>
+            {parentGroups.flatMap((p) => p.subCriteria ?? []).map((sub) => {
+              const style = SUB_BADGE_STYLE[sub.id];
+              const Icon = style?.icon;
+              return (
+                <span key={sub.id} className="inline-flex items-center gap-1">
+                  {Icon && <Icon className="h-3 w-3" />}
+                  {sub.code} {sub.name}
+                </span>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {showAddModal && (
         <KosFormModal
-          nextCode={nextCode}
+          nextId={nextIdentity.id}
+          nextCode={nextIdentity.code}
           leafCriteria={derived.leafCriteria}
           onSave={(alt) => {
             dispatch({ type: 'ADD_ALTERNATIVE', alternative: alt });
@@ -420,7 +426,8 @@ export function KosCatalogView({ onNavigateToComparison }: { onNavigateToCompari
       {editingKos && (
         <KosFormModal
           initial={editingKos}
-          nextCode={nextCode}
+          nextId={nextIdentity.id}
+          nextCode={nextIdentity.code}
           leafCriteria={derived.leafCriteria}
           onSave={(alt) => {
             dispatch({ type: 'UPDATE_ALTERNATIVE', alternative: alt });

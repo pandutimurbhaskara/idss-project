@@ -61,4 +61,63 @@ describe('UGM dataset & state validation', () => {
     expect(validateDssState(null).valid).toBe(false);
     expect(validateDssState({ foo: 'bar' }).valid).toBe(false);
   });
+
+  it('rejects alternatives with missing area/code/notes/enabled/genderType and cross-level duplicate or __ IDs', () => {
+    const preset = AHP_PRESETS[0];
+    const incompleteAlt = {
+      id: 'A1',
+      name: 'Broken Kos',
+      // missing code, area, notes, enabled, genderType
+      values: DEFAULT_ALTERNATIVES[0].values,
+    };
+    const resIncomplete = validateDssState({
+      schemaVersion: 1,
+      criteria: DEFAULT_CRITERIA,
+      alternatives: [incompleteAlt, DEFAULT_ALTERNATIVES[1]],
+      level1Pairs: preset.level1Pairs,
+      subPairs: preset.subPairs,
+      activePresetId: null,
+    });
+    expect(resIncomplete.valid).toBe(false);
+    expect(resIncomplete.errors.some((e) => /area|code|enabled|genderType/i.test(e))).toBe(true);
+
+    // Cross-level duplicate leaf ID (sub-criterion reusing 'monthlyRent')
+    const dupSubCriteria = DEFAULT_CRITERIA.map((c) =>
+      c.id === 'publicFacilities'
+        ? {
+            ...c,
+            subCriteria: [
+              ...(c.subCriteria ?? []).slice(0, 3),
+              { id: 'monthlyRent', code: 'C6.4', name: 'Dup', type: 'benefit' as const, unit: 'count' },
+            ],
+          }
+        : c
+    );
+    const resDup = validateDssState({
+      schemaVersion: 1,
+      criteria: dupSubCriteria,
+      alternatives: DEFAULT_ALTERNATIVES,
+      level1Pairs: preset.level1Pairs,
+      subPairs: preset.subPairs,
+      activePresetId: null,
+    });
+    expect(resDup.valid).toBe(false);
+    expect(resDup.errors.some((e) => /duplicate/i.test(e))).toBe(true);
+
+    // ID containing '__' delimiter
+    const badDelimCriteria = [
+      ...DEFAULT_CRITERIA,
+      { id: 'bad__id', code: 'C7', name: 'Bad', type: 'benefit' as const, unit: 'score' },
+    ];
+    const resDelim = validateDssState({
+      schemaVersion: 1,
+      criteria: badDelimCriteria,
+      alternatives: DEFAULT_ALTERNATIVES.map((a) => ({ ...a, values: { ...a.values, bad__id: 5 } })),
+      level1Pairs: preset.level1Pairs,
+      subPairs: preset.subPairs,
+      activePresetId: null,
+    });
+    expect(resDelim.valid).toBe(false);
+    expect(resDelim.errors.some((e) => /__/i.test(e))).toBe(true);
+  });
 });

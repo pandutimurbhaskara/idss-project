@@ -9,7 +9,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { useDss } from '../../store/useDssStore';
+import { formatConsistencyWarning, useDss } from '../../store/useDssStore';
 import { FormulaBanner } from '../shared/FormulaBanner';
 import { MatrixTable } from '../shared/MatrixTable';
 import { RankBadge } from '../shared/RankBadge';
@@ -70,9 +70,8 @@ export function TopsisView({ onJumpToAhp }: { onJumpToAhp: () => void }) {
             <div className="flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
               <span>
-                AHP weights are currently inconsistent (CRH₂ ={' '}
-                <strong className="font-mono">{hierarchy.crh2.toFixed(4)}</strong> &gt; 0.10).
-                Results update live, but consider fixing AHP consistency before presenting.
+                {formatConsistencyWarning(hierarchy)} Results update live, but consider fixing AHP
+                consistency before presenting.
               </span>
             </div>
             <button

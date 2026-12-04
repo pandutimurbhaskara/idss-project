@@ -1,11 +1,16 @@
-import type { Criterion, DssState, KosAlternative, LeafCriterion, ValidationResult } from '../types/dss';
+import type { Criterion, DssState, GenderType, KosAlternative, LeafCriterion, ValidationResult } from '../types/dss';
 import { getLeafCriteria } from '../data/ugmKosDataset';
 
 const MIN_SAATY = 1 / 9 - 1e-6;
 const MAX_SAATY = 9 + 1e-6;
+const VALID_GENDERS: GenderType[] = ['Putra', 'Putri', 'Campur'];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
 }
 
 export function validateAlternativeValues(
@@ -56,19 +61,29 @@ export function validateDssState(input: unknown): ValidationResult {
   }
 
   const criteria = input.criteria as Criterion[];
-  const criterionIds = new Set<string>();
+  const allHierarchyIds = new Set<string>();
+
   for (const c of criteria) {
-    if (!isRecord(c) || typeof c.id !== 'string' || !c.id.trim() || typeof c.name !== 'string') {
-      errors.push('Every criterion must have a non-empty id and name.');
+    if (
+      !isRecord(c) ||
+      !isNonEmptyString(c.id) ||
+      !isNonEmptyString(c.name) ||
+      !isNonEmptyString(c.code) ||
+      typeof c.unit !== 'string'
+    ) {
+      errors.push('Every criterion must have non-empty id, code, name, and a string unit.');
       continue;
+    }
+    if (c.id.includes('__')) {
+      errors.push(`Criterion id "${c.id}" cannot contain "__" delimiter.`);
     }
     if (c.type !== 'benefit' && c.type !== 'cost') {
       errors.push(`Criterion "${c.name}" has invalid type (expected benefit or cost).`);
     }
-    if (criterionIds.has(c.id)) {
-      errors.push(`Duplicate criterion id "${c.id}".`);
+    if (allHierarchyIds.has(c.id)) {
+      errors.push(`Duplicate criterion/sub-criterion id "${c.id}".`);
     }
-    criterionIds.add(c.id);
+    allHierarchyIds.add(c.id);
 
     if (c.subCriteria !== undefined) {
       if (!Array.isArray(c.subCriteria)) {
@@ -76,19 +91,27 @@ export function validateDssState(input: unknown): ValidationResult {
       } else if (c.subCriteria.length === 1) {
         errors.push(`Criterion "${c.name}" must have either 0 or at least 2 sub-criteria.`);
       } else {
-        const subIds = new Set<string>();
         for (const s of c.subCriteria) {
-          if (!isRecord(s) || typeof s.id !== 'string' || !s.id.trim() || typeof s.name !== 'string') {
-            errors.push(`Invalid sub-criterion under "${c.name}".`);
+          if (
+            !isRecord(s) ||
+            !isNonEmptyString(s.id) ||
+            !isNonEmptyString(s.name) ||
+            !isNonEmptyString(s.code) ||
+            typeof s.unit !== 'string'
+          ) {
+            errors.push(`Invalid sub-criterion under "${c.name}" (non-empty id, code, name, and unit required).`);
             continue;
+          }
+          if (s.id.includes('__')) {
+            errors.push(`Sub-criterion id "${s.id}" cannot contain "__" delimiter.`);
           }
           if (s.type !== 'benefit' && s.type !== 'cost') {
             errors.push(`Sub-criterion "${s.name}" has invalid type.`);
           }
-          if (subIds.has(s.id)) {
-            errors.push(`Duplicate sub-criterion id "${s.id}".`);
+          if (allHierarchyIds.has(s.id)) {
+            errors.push(`Duplicate cross-level criterion/sub-criterion id "${s.id}".`);
           }
-          subIds.add(s.id);
+          allHierarchyIds.add(s.id);
         }
       }
     }
@@ -105,10 +128,31 @@ export function validateDssState(input: unknown): ValidationResult {
   } else {
     const altIds = new Set<string>();
     for (const rawAlt of input.alternatives) {
-      if (!isRecord(rawAlt) || typeof rawAlt.id !== 'string' || typeof rawAlt.name !== 'string') {
-        errors.push('Every alternative must have a valid id and name.');
+      if (!isRecord(rawAlt) || !isNonEmptyString(rawAlt.id) || !isNonEmptyString(rawAlt.name)) {
+        errors.push('Every alternative must have a non-empty id and name.');
         continue;
       }
+      if (!isNonEmptyString(rawAlt.code)) {
+        errors.push(`Alternative "${rawAlt.name}" is missing a valid code string.`);
+      }
+      if (!isNonEmptyString(rawAlt.area)) {
+        errors.push(`Alternative "${rawAlt.name}" is missing a valid area string.`);
+      }
+      if (typeof rawAlt.notes !== 'string') {
+        errors.push(`Alternative "${rawAlt.name}" must have a string notes field.`);
+      }
+      if (typeof rawAlt.enabled !== 'boolean') {
+        errors.push(`Alternative "${rawAlt.name}" must have a boolean enabled flag.`);
+      }
+      if (
+        typeof rawAlt.genderType !== 'string' ||
+        !VALID_GENDERS.includes(rawAlt.genderType as GenderType)
+      ) {
+        errors.push(
+          `Alternative "${rawAlt.name}" has invalid genderType (expected Putra, Putri, or Campur).`
+        );
+      }
+
       if (altIds.has(rawAlt.id)) {
         errors.push(`Duplicate alternative id "${rawAlt.id}".`);
       }

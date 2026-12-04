@@ -1,4 +1,4 @@
-import { useDss } from '../../store/useDssStore';
+import { formatConsistencyWarning, useDss } from '../../store/useDssStore';
 
 export function PrintReportView() {
   const { state, derived } = useDss();
@@ -22,8 +22,8 @@ export function PrintReportView() {
         <h2 className="text-sm font-bold uppercase mb-2">1. AHP Weights &amp; Consistency Summary</h2>
         <p className="text-xs mb-2 font-mono">
           CR₁ = {hierarchy.level1.cr.toFixed(4)} | CIH₂ = {hierarchy.cih2.toFixed(4)} | RIH₂ ={' '}
-          {hierarchy.rih2.toFixed(4)} | CRH₂ = {hierarchy.crh2.toFixed(4)} (
-          {hierarchy.isHierarchyConsistent ? 'CONSISTENT ≤ 0.10' : 'INCONSISTENT > 0.10'})
+          {hierarchy.rih2.toFixed(4)} | CRH₂ = {hierarchy.crh2.toFixed(4)} —{' '}
+          {formatConsistencyWarning(hierarchy)}
         </p>
         <table className="w-full border-collapse border border-slate-400 text-xs">
           <thead>

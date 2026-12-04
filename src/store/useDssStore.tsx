@@ -14,7 +14,7 @@ import type {
 } from '../types/dss';
 import { DEFAULT_ALTERNATIVES, DEFAULT_CRITERIA, getLeafCriteria, pairKey } from '../data/ugmKosDataset';
 import { AHP_PRESETS, DEFAULT_PRESET_ID } from '../data/ahpPresets';
-import { validateDssState } from '../engine/validation';
+import { validateAlternativeValues, validateDssState } from '../engine/validation';
 import { computeFullAhp } from '../engine/ahp';
 import { computeTopsis } from '../engine/topsis';
 import { computeSaw } from '../engine/saw';
@@ -34,9 +34,99 @@ export type DssAction =
   | { type: 'UPDATE_CRITERION'; criterionId: string; patch: Partial<Pick<Criterion, 'name' | 'type' | 'unit' | 'description'>> }
   | { type: 'DELETE_CRITERION'; criterionId: string }
   | { type: 'ADD_SUB_CRITERION'; parentId: string; subCriterion: SubCriterion; defaultValue: number }
+  | { type: 'UPDATE_SUB_CRITERION'; parentId: string; subCriterionId: string; patch: Partial<Pick<SubCriterion, 'name' | 'unit' | 'description'>> }
   | { type: 'DELETE_SUB_CRITERION'; parentId: string; subCriterionId: string }
   | { type: 'IMPORT_STATE'; state: DssState }
   | { type: 'RESET_DEFAULT' };
+
+export function getNextCriterionCode(criteria: Criterion[]): string {
+  const nums = criteria
+    .map((c) => {
+      const m = /^C(\d+)$/i.exec(c.code.trim());
+      return m ? Number(m[1]) : 0;
+    })
+    .filter((n) => Number.isFinite(n));
+  const maxNum = nums.length > 0 ? Math.max(...nums) : 0;
+  return `C${maxNum + 1}`;
+}
+
+export function getNextSubCriterionCode(parent: Criterion): string {
+  const subs = parent.subCriteria ?? [];
+  const nums = subs
+    .map((s) => {
+      const parts = s.code.trim().split('.');
+      const last = Number(parts[parts.length - 1]);
+      return Number.isFinite(last) ? last : 0;
+    });
+  const maxNum = nums.length > 0 ? Math.max(...nums) : 0;
+  return `${parent.code}.${maxNum + 1}`;
+}
+
+export function getNextAlternativeIdAndCode(alternatives: KosAlternative[]): { id: string; code: string } {
+  const existingIds = new Set(alternatives.map((a) => a.id));
+  const existingCodes = new Set(alternatives.map((a) => a.code));
+  const nums = alternatives.flatMap((a) => {
+    const out: number[] = [];
+    const mCode = /^A(\d+)$/i.exec(a.code.trim());
+    const mId = /^A(\d+)$/i.exec(a.id.trim());
+    if (mCode) out.push(Number(mCode[1]));
+    if (mId) out.push(Number(mId[1]));
+    return out;
+  });
+  let n = (nums.length > 0 ? Math.max(...nums) : 0) + 1;
+  while (existingIds.has(`A${n}`) || existingCodes.has(`A${n}`)) {
+    n++;
+  }
+  const token = `A${n}`;
+  return { id: token, code: token };
+}
+
+export function parseFormNumericValues(
+  rawValues: Record<string, string>,
+  leafCriteria: LeafCriterion[]
+): { values: Record<string, number>; errors: string[] } {
+  const values: Record<string, number> = {};
+  const errors: string[] = [];
+
+  for (const leaf of leafCriteria) {
+    const raw = rawValues[leaf.id];
+    if (typeof raw !== 'string' || raw.trim() === '') {
+      errors.push(`${leaf.name} (${leaf.code}) is required.`);
+      continue;
+    }
+    const num = Number(raw);
+    if (!Number.isFinite(num)) {
+      errors.push(`${leaf.name} (${leaf.code}) must be a valid number.`);
+      continue;
+    }
+    values[leaf.id] = num;
+  }
+
+  // Run standard range validation on all successfully parsed fields
+  const parsedLeaves = leafCriteria.filter((l) => l.id in values);
+  errors.push(...validateAlternativeValues(values, parsedLeaves));
+
+  return { values, errors };
+}
+
+export function formatConsistencyWarning(hierarchy: MultiLevelAhpResult): string {
+  const reasons: string[] = [];
+  if (!hierarchy.level1.isConsistent) {
+    reasons.push(`CR₁ = ${hierarchy.level1.cr.toFixed(4)} > 0.10`);
+  }
+  for (const [parentId, sub] of Object.entries(hierarchy.subResults)) {
+    if (!sub.isConsistent) {
+      reasons.push(`CR₂(${parentId}) = ${sub.cr.toFixed(4)} > 0.10`);
+    }
+  }
+  if (hierarchy.crh2 > 0.1) {
+    reasons.push(`CRH₂ = ${hierarchy.crh2.toFixed(4)} > 0.10`);
+  }
+  if (reasons.length === 0) {
+    return `Consistent (CRH₂ = ${hierarchy.crh2.toFixed(4)} ≤ 0.10)`;
+  }
+  return `Inconsistent AHP judgments (${reasons.join('; ')}; all levels and CRH₂ must be ≤ 0.10).`;
+}
 
 function cloneDefaultCriteria(): Criterion[] {
   return DEFAULT_CRITERIA.map((c) => ({
@@ -86,18 +176,63 @@ function setPairInMap(pairs: PairwiseMap, idA: string, idB: string, value: numbe
   return next;
 }
 
+function matchesDefaultHierarchy(criteria: Criterion[]): boolean {
+  if (criteria.length !== DEFAULT_CRITERIA.length) return false;
+  const defaultIds = new Set(DEFAULT_CRITERIA.map((c) => c.id));
+  for (const c of criteria) {
+    if (!defaultIds.has(c.id)) return false;
+    const def = DEFAULT_CRITERIA.find((d) => d.id === c.id)!;
+    const cSubs = c.subCriteria ?? [];
+    const dSubs = def.subCriteria ?? [];
+    if (cSubs.length !== dSubs.length) return false;
+    const dSubIds = new Set(dSubs.map((s) => s.id));
+    if (cSubs.some((s) => !dSubIds.has(s.id))) return false;
+  }
+  return true;
+}
+
+function filterPairsForIds(source: PairwiseMap, ids: string[]): PairwiseMap {
+  const next: PairwiseMap = {};
+  for (let i = 0; i < ids.length; i++) {
+    for (let j = i + 1; j < ids.length; j++) {
+      const a = ids[i];
+      const b = ids[j];
+      const fwd = source[pairKey(a, b)];
+      const rev = source[pairKey(b, a)];
+      if (typeof fwd === 'number' && Number.isFinite(fwd) && fwd > 0) {
+        next[pairKey(a, b)] = fwd;
+      } else if (typeof rev === 'number' && Number.isFinite(rev) && rev > 0) {
+        next[pairKey(a, b)] = 1 / rev;
+      } else {
+        next[pairKey(a, b)] = 1;
+      }
+    }
+  }
+  return next;
+}
+
 export function dssReducer(state: DssState, action: DssAction): DssState {
   switch (action.type) {
     case 'SET_PRESET': {
       const preset = AHP_PRESETS.find((p) => p.id === action.presetId);
       if (!preset) return state;
+
+      const l1Ids = state.criteria.map((c) => c.id);
+      const filteredL1 = filterPairsForIds(preset.level1Pairs, l1Ids);
+
+      const filteredSubPairs: Record<string, PairwiseMap> = {};
+      for (const c of state.criteria) {
+        if (c.subCriteria && c.subCriteria.length > 0) {
+          const subIds = c.subCriteria.map((s) => s.id);
+          filteredSubPairs[c.id] = filterPairsForIds(preset.subPairs[c.id] ?? {}, subIds);
+        }
+      }
+
       return {
         ...state,
-        level1Pairs: { ...preset.level1Pairs },
-        subPairs: Object.fromEntries(
-          Object.entries(preset.subPairs).map(([k, v]) => [k, { ...v }])
-        ),
-        activePresetId: preset.id,
+        level1Pairs: filteredL1,
+        subPairs: filteredSubPairs,
+        activePresetId: matchesDefaultHierarchy(state.criteria) ? preset.id : null,
       };
     }
 
@@ -170,13 +305,37 @@ export function dssReducer(state: DssState, action: DssAction): DssState {
       };
     }
 
-    case 'UPDATE_CRITERION':
+    case 'UPDATE_CRITERION': {
+      const target = state.criteria.find((c) => c.id === action.criterionId);
+      if (!target) return state;
+      if (action.patch.name !== undefined && !action.patch.name.trim()) {
+        return state;
+      }
+      // Guard switching benefit -> cost when any alternative has <= 0
+      if (action.patch.type === 'cost' && target.type !== 'cost') {
+        const leafIds = target.subCriteria?.length
+          ? target.subCriteria.map((s) => s.id)
+          : [target.id];
+        const hasNonPositive = state.alternatives.some((alt) =>
+          leafIds.some((lid) => (alt.values[lid] ?? 0) <= 0)
+        );
+        if (hasNonPositive) {
+          return state;
+        }
+      }
       return {
         ...state,
         criteria: state.criteria.map((c) =>
-          c.id === action.criterionId ? { ...c, ...action.patch } : c
+          c.id === action.criterionId
+            ? {
+                ...c,
+                ...action.patch,
+                name: action.patch.name !== undefined ? action.patch.name.trim() : c.name,
+              }
+            : c
         ),
       };
+    }
 
     case 'DELETE_CRITERION': {
       if (state.criteria.length <= 2) return state;
@@ -229,6 +388,31 @@ export function dssReducer(state: DssState, action: DssAction): DssState {
           [action.parentId]: nextParentPairs,
         },
         activePresetId: null,
+      };
+    }
+
+    case 'UPDATE_SUB_CRITERION': {
+      if (action.patch.name !== undefined && !action.patch.name.trim()) {
+        return state;
+      }
+      return {
+        ...state,
+        criteria: state.criteria.map((c) =>
+          c.id === action.parentId && c.subCriteria
+            ? {
+                ...c,
+                subCriteria: c.subCriteria.map((s) =>
+                  s.id === action.subCriterionId
+                    ? {
+                        ...s,
+                        ...action.patch,
+                        name: action.patch.name !== undefined ? action.patch.name.trim() : s.name,
+                      }
+                    : s
+                ),
+              }
+            : c
+        ),
       };
     }
 

@@ -1,6 +1,10 @@
 import { useState } from 'react';
-import { Plus, Trash2, X } from 'lucide-react';
-import { useDss } from '../../store/useDssStore';
+import { AlertCircle, Plus, Trash2, X } from 'lucide-react';
+import {
+  getNextCriterionCode,
+  getNextSubCriterionCode,
+  useDss,
+} from '../../store/useDssStore';
 import type { CriterionType } from '../../types/dss';
 
 interface CriteriaManagerModalProps {
@@ -17,23 +21,43 @@ export function CriteriaManagerModal({ onClose }: CriteriaManagerModalProps) {
 
   const [newSubName, setNewSubName] = useState('');
   const [newSubDefault, setNewSubDefault] = useState('2');
+  const [feedbackError, setFeedbackError] = useState<string | null>(null);
 
   const publicParent = state.criteria.find((c) => c.subCriteria && c.subCriteria.length > 0);
 
   const handleAddCriterion = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newName.trim() || state.criteria.length >= 10) return;
-    const defNum = Number(newDefaultVal);
-    if (!Number.isFinite(defNum) || (newType === 'cost' && defNum <= 0) || (newType === 'benefit' && defNum < 0)) {
+    if (state.criteria.length >= 10) {
+      setFeedbackError('Maximum of 10 Level-1 criteria reached.');
       return;
     }
+    if (!newName.trim()) {
+      setFeedbackError('Please enter a criterion name.');
+      return;
+    }
+    const defNum = Number(newDefaultVal);
+    if (newDefaultVal.trim() === '' || !Number.isFinite(defNum)) {
+      setFeedbackError('Default value must be a valid finite number.');
+      return;
+    }
+    if (newType === 'cost' && defNum <= 0) {
+      setFeedbackError('Cost criteria require a default value strictly greater than 0.');
+      return;
+    }
+    if (newType === 'benefit' && defNum < 0) {
+      setFeedbackError('Benefit criteria require a default value of 0 or greater.');
+      return;
+    }
+
     const slug = newName
       .trim()
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '_')
+      .replace(/_{2,}/g, '_')
       .replace(/^_|_$/g, '');
     const id = `${slug || 'crit'}_${Date.now().toString(36).slice(-4)}`;
-    const code = `C${state.criteria.length + 1}`;
+    const code = getNextCriterionCode(state.criteria);
+
     dispatch({
       type: 'ADD_CRITERION',
       criterion: {
@@ -46,20 +70,60 @@ export function CriteriaManagerModal({ onClose }: CriteriaManagerModalProps) {
       defaultValue: defNum,
     });
     setNewName('');
+    setFeedbackError(null);
+  };
+
+  const handleChangeType = (criterionId: string, nextType: CriterionType) => {
+    const target = state.criteria.find((c) => c.id === criterionId);
+    if (!target) return;
+    if (nextType === 'cost') {
+      const leafIds = target.subCriteria?.length
+        ? target.subCriteria.map((s) => s.id)
+        : [target.id];
+      const hasZeroOrNeg = state.alternatives.some((alt) =>
+        leafIds.some((lid) => (alt.values[lid] ?? 0) <= 0)
+      );
+      if (hasZeroOrNeg) {
+        setFeedbackError(
+          `Cannot switch "${target.name}" to Cost because at least one kos has a value ≤ 0. Update kos values first.`
+        );
+        return;
+      }
+    }
+    setFeedbackError(null);
+    dispatch({
+      type: 'UPDATE_CRITERION',
+      criterionId,
+      patch: { type: nextType },
+    });
   };
 
   const handleAddSub = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!publicParent || !publicParent.subCriteria || !newSubName.trim()) return;
-    if (publicParent.subCriteria.length >= 8) return;
-    const defNum = Math.max(0, Number(newSubDefault) || 0);
+    if (!publicParent || !publicParent.subCriteria) return;
+    if (publicParent.subCriteria.length >= 8) {
+      setFeedbackError('Maximum of 8 sub-criteria reached.');
+      return;
+    }
+    if (!newSubName.trim()) {
+      setFeedbackError('Please enter a sub-criterion name.');
+      return;
+    }
+    const defNum = Number(newSubDefault);
+    if (newSubDefault.trim() === '' || !Number.isFinite(defNum) || defNum < 0) {
+      setFeedbackError('Sub-criterion default count must be 0 or greater.');
+      return;
+    }
+
     const slug = newSubName
       .trim()
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '_')
+      .replace(/_{2,}/g, '_')
       .replace(/^_|_$/g, '');
     const id = `${slug || 'sub'}_${Date.now().toString(36).slice(-4)}`;
-    const code = `${publicParent.code}.${publicParent.subCriteria.length + 1}`;
+    const code = getNextSubCriterionCode(publicParent);
+
     dispatch({
       type: 'ADD_SUB_CRITERION',
       parentId: publicParent.id,
@@ -73,6 +137,7 @@ export function CriteriaManagerModal({ onClose }: CriteriaManagerModalProps) {
       defaultValue: defNum,
     });
     setNewSubName('');
+    setFeedbackError(null);
   };
 
   return (
@@ -82,7 +147,10 @@ export function CriteriaManagerModal({ onClose }: CriteriaManagerModalProps) {
           <div>
             <h2 className="text-base font-bold text-[#0F2A4A]">Manage Criteria Hierarchy</h2>
             <p className="text-xs text-slate-500">
-              Level-1 criteria (2–10 allowed) and walking-radius sub-criteria under {publicParent?.code ?? 'C6'} (2–8 allowed).
+              Level-1 criteria (2–10 allowed)
+              {publicParent
+                ? ` and walking-radius sub-criteria under ${publicParent.code} (2–8 allowed).`
+                : '.'}
             </p>
           </div>
           <button
@@ -95,51 +163,94 @@ export function CriteriaManagerModal({ onClose }: CriteriaManagerModalProps) {
         </div>
 
         <div className="p-6 space-y-6">
+          {feedbackError && (
+            <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
+              <AlertCircle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
+              <span>{feedbackError}</span>
+            </div>
+          )}
+
           {/* Level 1 */}
           <div>
             <h3 className="text-xs font-bold uppercase tracking-wide text-[#0F2A4A] mb-3">
               Level-1 Main Criteria ({state.criteria.length}/10)
             </h3>
             <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
-              {state.criteria.map((c) => (
-                <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="font-mono text-xs font-bold text-[#0F2A4A]">{c.code}</span>
-                    <input
-                      type="text"
-                      value={c.name}
-                      onChange={(e) =>
-                        dispatch({
-                          type: 'UPDATE_CRITERION',
-                          criterionId: c.id,
-                          patch: { name: e.target.value },
-                        })
-                      }
-                      className="rounded border border-transparent hover:border-slate-200 focus:border-[#0F2A4A] px-1.5 py-0.5 text-sm font-medium text-slate-800 focus:outline-none"
-                    />
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
-                        c.type === 'cost'
-                          ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                          : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                      }`}
-                    >
-                      {c.type}
-                    </span>
-                    <span className="text-xs text-slate-400">{c.unit}</span>
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={state.criteria.length <= 2}
-                    onClick={() => dispatch({ type: 'DELETE_CRITERION', criterionId: c.id })}
-                    className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30 disabled:cursor-not-allowed"
-                    title="Delete criterion"
+              {state.criteria.map((c) => {
+                const isParent = Boolean(c.subCriteria && c.subCriteria.length > 0);
+                return (
+                  <div
+                    key={c.id}
+                    className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5"
                   >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              ))}
+                    <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+                      <span className="font-mono text-xs font-bold text-[#0F2A4A] w-8">
+                        {c.code}
+                      </span>
+                      <input
+                        type="text"
+                        defaultValue={c.name}
+                        key={`${c.id}-${c.name}`}
+                        onBlur={(e) => {
+                          const v = e.target.value.trim();
+                          if (v && v !== c.name) {
+                            dispatch({
+                              type: 'UPDATE_CRITERION',
+                              criterionId: c.id,
+                              patch: { name: v },
+                            });
+                          } else {
+                            e.target.value = c.name;
+                          }
+                        }}
+                        aria-label={`Name for ${c.code}`}
+                        className="rounded border border-slate-200 focus:border-[#0F2A4A] px-2 py-1 text-xs font-medium text-slate-800 focus:outline-none min-w-[140px]"
+                      />
+                      <select
+                        value={c.type}
+                        disabled={isParent}
+                        onChange={(e) => handleChangeType(c.id, e.target.value as CriterionType)}
+                        aria-label={`Type for ${c.code}`}
+                        className={`rounded-lg border px-2 py-1 text-[11px] font-semibold uppercase ${
+                          c.type === 'cost'
+                            ? 'bg-rose-50 text-rose-700 border-rose-200'
+                            : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        } disabled:opacity-60`}
+                      >
+                        <option value="benefit">Benefit</option>
+                        <option value="cost">Cost</option>
+                      </select>
+                      <input
+                        type="text"
+                        defaultValue={c.unit}
+                        key={`${c.id}-unit-${c.unit}`}
+                        onBlur={(e) => {
+                          const v = e.target.value.trim();
+                          if (v !== c.unit) {
+                            dispatch({
+                              type: 'UPDATE_CRITERION',
+                              criterionId: c.id,
+                              patch: { unit: v || 'score' },
+                            });
+                          }
+                        }}
+                        aria-label={`Unit for ${c.code}`}
+                        className="w-24 rounded border border-slate-200 focus:border-[#0F2A4A] px-2 py-1 text-[11px] text-slate-600 focus:outline-none"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={state.criteria.length <= 2}
+                      onClick={() => dispatch({ type: 'DELETE_CRITERION', criterionId: c.id })}
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30 disabled:cursor-not-allowed"
+                      title="Delete criterion"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                );
+              })}
             </div>
 
             {state.criteria.length < 10 && (
@@ -197,11 +308,52 @@ export function CriteriaManagerModal({ onClose }: CriteriaManagerModalProps) {
               </h3>
               <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
                 {publicParent.subCriteria.map((s) => (
-                  <div key={s.id} className="flex items-center justify-between px-3.5 py-2">
-                    <div className="flex items-center gap-2.5">
-                      <span className="font-mono text-xs font-bold text-[#0F2A4A]">{s.code}</span>
-                      <span className="text-sm font-medium text-slate-800">{s.name}</span>
-                      <span className="text-xs text-slate-400">{s.unit}</span>
+                  <div
+                    key={s.id}
+                    className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2"
+                  >
+                    <div className="flex flex-wrap items-center gap-2 flex-1">
+                      <span className="font-mono text-xs font-bold text-[#0F2A4A] w-10">
+                        {s.code}
+                      </span>
+                      <input
+                        type="text"
+                        defaultValue={s.name}
+                        key={`${s.id}-${s.name}`}
+                        onBlur={(e) => {
+                          const v = e.target.value.trim();
+                          if (v && v !== s.name) {
+                            dispatch({
+                              type: 'UPDATE_SUB_CRITERION',
+                              parentId: publicParent.id,
+                              subCriterionId: s.id,
+                              patch: { name: v },
+                            });
+                          } else {
+                            e.target.value = s.name;
+                          }
+                        }}
+                        aria-label={`Name for ${s.code}`}
+                        className="rounded border border-slate-200 focus:border-[#0F2A4A] px-2 py-1 text-xs font-medium text-slate-800 focus:outline-none min-w-[150px]"
+                      />
+                      <input
+                        type="text"
+                        defaultValue={s.unit}
+                        key={`${s.id}-unit-${s.unit}`}
+                        onBlur={(e) => {
+                          const v = e.target.value.trim();
+                          if (v !== s.unit) {
+                            dispatch({
+                              type: 'UPDATE_SUB_CRITERION',
+                              parentId: publicParent.id,
+                              subCriterionId: s.id,
+                              patch: { unit: v || 'count' },
+                            });
+                          }
+                        }}
+                        aria-label={`Unit for ${s.code}`}
+                        className="w-28 rounded border border-slate-200 focus:border-[#0F2A4A] px-2 py-1 text-[11px] text-slate-600 focus:outline-none"
+                      />
                     </div>
                     <button
                       type="button"
