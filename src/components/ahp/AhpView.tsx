@@ -5,6 +5,15 @@ import { AHP_PRESETS } from '../../data/ahpPresets';
 import { FormulaBanner } from '../shared/FormulaBanner';
 import { MatrixTable } from '../shared/MatrixTable';
 import { RankBadge } from '../shared/RankBadge';
+import {
+  explainAhpAltPriorityCell,
+  explainAhpConsistencyRatioCell,
+  explainAhpFinalScoreCell,
+  explainAhpGlobalSubWeight,
+  explainAhpNormCell,
+  explainAhpPriorityCell,
+  explainAhpWeightedSumCell,
+} from '../../engine/explanations';
 import { PairwiseSliderList } from './PairwiseSliderList';
 import { PairwiseMatrixView } from './PairwiseMatrixView';
 import { ConsistencyCard } from './ConsistencyCard';
@@ -18,6 +27,7 @@ export function AhpView() {
 
   const { hierarchy, ranking } = derived.ahp;
   const l1Items = state.criteria.map((c) => ({ id: c.id, code: c.code, name: c.name }));
+  const l1FullLabels = l1Items.map((i) => `${i.code} ${i.name}`);
   const l1LabelById = Object.fromEntries(l1Items.map((i) => [i.id, `${i.code} ${i.name}`]));
 
   const parentCriteria = state.criteria.filter((c) => c.subCriteria && c.subCriteria.length > 0);
@@ -155,7 +165,7 @@ export function AhpView() {
             </h4>
             <MatrixTable
               rowHeaderTitle="Criterion"
-              rowHeaders={l1Items.map((i) => `${i.code} ${i.name}`)}
+              rowHeaders={l1FullLabels}
               colHeaders={l1Items.map((i) => i.code)}
               values={hierarchy.level1.normalizedMatrix}
               extraColumns={[
@@ -173,6 +183,13 @@ export function AhpView() {
                   values: hierarchy.level1.consistencyVector,
                 },
               ]}
+              explainCell={(r, c) => explainAhpNormCell(hierarchy.level1, r, c, l1FullLabels)}
+              explainExtraCell={(r, extraIdx) => {
+                if (extraIdx === 0) return explainAhpPriorityCell(hierarchy.level1, r, l1FullLabels);
+                if (extraIdx === 1) return explainAhpWeightedSumCell(hierarchy.level1, r, l1FullLabels);
+                if (extraIdx === 2) return explainAhpConsistencyRatioCell(hierarchy.level1, r, l1FullLabels);
+                return null;
+              }}
             />
           </div>
         )}
@@ -266,6 +283,32 @@ export function AhpView() {
                     emphasize: true,
                   },
                 ]}
+                explainCell={(r, c) =>
+                  explainAhpNormCell(
+                    subResult,
+                    r,
+                    c,
+                    subItems.map((i) => `${i.code} ${i.name}`)
+                  )
+                }
+                explainExtraCell={(r, extraIdx) => {
+                  const subLabels = subItems.map((i) => `${i.code} ${i.name}`);
+                  if (extraIdx === 0) return explainAhpPriorityCell(subResult, r, subLabels);
+                  if (extraIdx === 1) {
+                    const parentIdx = state.criteria.findIndex((c) => c.id === parent.id);
+                    const parentW = hierarchy.level1.priorityVector[parentIdx] ?? 0;
+                    const localW = subResult.priorityVector[r] ?? 0;
+                    const globalW = hierarchy.globalLeafWeights[subItems[r].id] ?? 0;
+                    return explainAhpGlobalSubWeight(
+                      `${parent.code} ${parent.name}`,
+                      subLabels[r],
+                      parentW,
+                      localW,
+                      globalW
+                    );
+                  }
+                  return null;
+                }}
               />
             )}
           </section>
@@ -310,6 +353,27 @@ export function AhpView() {
                   emphasize: true,
                 },
               ]}
+              explainCell={(r, c) =>
+                explainAhpAltPriorityCell(
+                  derived.enabledAlternatives,
+                  derived.leafCriteria,
+                  ranking.priorityMatrix,
+                  r,
+                  c
+                )
+              }
+              explainExtraCell={(r, extraIdx) => {
+                if (extraIdx !== 0) return null;
+                const alt = derived.enabledAlternatives[r];
+                const score = ranking.scores.find((s) => s.alternativeId === alt.id)?.score ?? 0;
+                return explainAhpFinalScoreCell(
+                  alt,
+                  derived.leafCriteria,
+                  ranking.priorityMatrix[r] ?? [],
+                  hierarchy.globalLeafWeights,
+                  score
+                );
+              }}
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">

@@ -1,4 +1,5 @@
-import { AlertTriangle } from 'lucide-react';
+import { useState } from 'react';
+import { AlertTriangle, MousePointerClick } from 'lucide-react';
 import {
   Bar,
   BarChart,
@@ -13,9 +14,21 @@ import { formatConsistencyWarning, useDss } from '../../store/useDssStore';
 import { FormulaBanner } from '../shared/FormulaBanner';
 import { MatrixTable } from '../shared/MatrixTable';
 import { RankBadge } from '../shared/RankBadge';
+import { CalculationInspector } from '../shared/CalculationInspector';
+import {
+  explainTopsisColumnNorm,
+  explainTopsisDistanceCell,
+  explainTopsisIdealCell,
+  explainTopsisNormalizedCell,
+  explainTopsisPreferenceCell,
+  explainTopsisWeightedCell,
+} from '../../engine/explanations';
+
+type TopsisMetricPick = { altId: string; metric: 'dPos' | 'dNeg' | 'vi' };
 
 export function TopsisView({ onJumpToAhp }: { onJumpToAhp: () => void }) {
   const { derived } = useDss();
+  const [pickedMetric, setPickedMetric] = useState<TopsisMetricPick | null>(null);
   const { hierarchy } = derived.ahp;
   const topsis = derived.topsis;
 
@@ -135,6 +148,9 @@ export function TopsisView({ onJumpToAhp }: { onJumpToAhp: () => void }) {
                 highlight: true,
               },
             ]}
+            explainFooterCell={(_, c) =>
+              explainTopsisColumnNorm(derived.enabledAlternatives, derived.leafCriteria, topsis, c)
+            }
           />
         </div>
 
@@ -145,6 +161,15 @@ export function TopsisView({ onJumpToAhp }: { onJumpToAhp: () => void }) {
             colHeaders={colHeaders}
             colSubHeaders={colSubHeaders}
             values={topsis.normalizedMatrix}
+            explainCell={(r, c) =>
+              explainTopsisNormalizedCell(
+                derived.enabledAlternatives,
+                derived.leafCriteria,
+                topsis,
+                r,
+                c
+              )
+            }
           />
         </div>
       </section>
@@ -168,6 +193,24 @@ export function TopsisView({ onJumpToAhp }: { onJumpToAhp: () => void }) {
             { label: 'A⁺ (Positive Ideal)', values: topsis.idealPositive, highlight: true },
             { label: 'A⁻ (Negative Ideal)', values: topsis.idealNegative },
           ]}
+          explainCell={(r, c) =>
+            explainTopsisWeightedCell(
+              derived.enabledAlternatives,
+              derived.leafCriteria,
+              topsis,
+              hierarchy.globalLeafWeights,
+              r,
+              c
+            )
+          }
+          explainFooterCell={(fIdx, c) =>
+            explainTopsisIdealCell(
+              derived.leafCriteria,
+              topsis,
+              fIdx === 0 ? 'positive' : 'negative',
+              c
+            )
+          }
         />
       </section>
 
@@ -183,52 +226,119 @@ export function TopsisView({ onJumpToAhp }: { onJumpToAhp: () => void }) {
         />
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <div className="lg:col-span-7 overflow-x-auto rounded-xl border border-slate-200">
-            <table className="w-full border-collapse text-xs">
-              <thead>
-                <tr className="bg-[#0F2A4A] text-white">
-                  <th className="px-3 py-2.5 text-center">Rank</th>
-                  <th className="px-3 py-2.5 text-left">Kos Alternative</th>
-                  <th className="px-3 py-2.5 text-right font-mono">Dᵢ⁺</th>
-                  <th className="px-3 py-2.5 text-right font-mono">Dᵢ⁻</th>
-                  <th className="px-3 py-2.5 text-right font-mono text-amber-200">Vᵢ Score</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 bg-white">
-                {topsis.scores.map((s) => {
-                  const alt = altById[s.alternativeId];
-                  const origIdx = altIdxById[s.alternativeId] ?? 0;
-                  return (
-                    <tr
-                      key={s.alternativeId}
-                      className={s.rank === 1 ? 'bg-amber-50/70 font-semibold' : 'hover:bg-slate-50'}
-                    >
-                      <td className="px-3 py-2.5 text-center">
-                        <RankBadge rank={s.rank} />
-                      </td>
-                      <td className="px-3 py-2.5 text-slate-900">
-                        <span className="font-mono font-bold text-[#0F2A4A] mr-1.5">
-                          {alt?.code}
-                        </span>
-                        {alt?.name}
-                        <span className="ml-1.5 text-[11px] font-normal text-slate-500">
-                          ({alt?.area})
-                        </span>
-                      </td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums text-slate-700">
-                        {topsis.distancePositive[origIdx].toFixed(4)}
-                      </td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums text-slate-700">
-                        {topsis.distanceNegative[origIdx].toFixed(4)}
-                      </td>
-                      <td className="px-3 py-2.5 text-right font-mono font-bold tabular-nums text-[#0F2A4A]">
-                        {s.score.toFixed(4)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          <div className="lg:col-span-7">
+            <div className="no-print mb-1.5 flex items-center justify-end gap-1.5 text-[11px] text-slate-500">
+              <MousePointerClick className="h-3.5 w-3.5 text-[#C99700]" />
+              <span>Click any Dᵢ⁺, Dᵢ⁻, or Vᵢ cell to inspect its calculation</span>
+            </div>
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full border-collapse text-xs">
+                <thead>
+                  <tr className="bg-[#0F2A4A] text-white">
+                    <th className="px-3 py-2.5 text-center">Rank</th>
+                    <th className="px-3 py-2.5 text-left">Kos Alternative</th>
+                    <th className="px-3 py-2.5 text-right font-mono">Dᵢ⁺</th>
+                    <th className="px-3 py-2.5 text-right font-mono">Dᵢ⁻</th>
+                    <th className="px-3 py-2.5 text-right font-mono text-amber-200">Vᵢ Score</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 bg-white">
+                  {topsis.scores.map((s) => {
+                    const alt = altById[s.alternativeId];
+                    const origIdx = altIdxById[s.alternativeId] ?? 0;
+                    const togglePick = (metric: 'dPos' | 'dNeg' | 'vi') =>
+                      setPickedMetric((prev) =>
+                        prev && prev.altId === s.alternativeId && prev.metric === metric
+                          ? null
+                          : { altId: s.alternativeId, metric }
+                      );
+                    const cellClass = (metric: 'dPos' | 'dNeg' | 'vi', bold = false) => {
+                      const active =
+                        pickedMetric?.altId === s.alternativeId && pickedMetric.metric === metric;
+                      return `px-3 py-2.5 text-right font-mono tabular-nums cursor-pointer transition underline decoration-dotted underline-offset-4 ${
+                        active
+                          ? 'bg-[#0F2A4A] text-amber-200 font-bold ring-2 ring-inset ring-[#C99700]'
+                          : bold
+                            ? 'font-bold text-[#0F2A4A] hover:bg-amber-100/80 decoration-slate-400'
+                            : 'text-slate-700 hover:bg-sky-50 hover:text-[#0F2A4A] decoration-slate-300'
+                      }`;
+                    };
+
+                    return (
+                      <tr
+                        key={s.alternativeId}
+                        className={s.rank === 1 ? 'bg-amber-50/70 font-semibold' : 'hover:bg-slate-50'}
+                      >
+                        <td className="px-3 py-2.5 text-center">
+                          <RankBadge rank={s.rank} />
+                        </td>
+                        <td className="px-3 py-2.5 text-slate-900">
+                          <span className="font-mono font-bold text-[#0F2A4A] mr-1.5">
+                            {alt?.code}
+                          </span>
+                          {alt?.name}
+                          <span className="ml-1.5 text-[11px] font-normal text-slate-500">
+                            ({alt?.area})
+                          </span>
+                        </td>
+                        <td
+                          onClick={() => togglePick('dPos')}
+                          title="Click to inspect Dᵢ⁺ calculation"
+                          className={cellClass('dPos')}
+                        >
+                          {topsis.distancePositive[origIdx].toFixed(4)}
+                        </td>
+                        <td
+                          onClick={() => togglePick('dNeg')}
+                          title="Click to inspect Dᵢ⁻ calculation"
+                          className={cellClass('dNeg')}
+                        >
+                          {topsis.distanceNegative[origIdx].toFixed(4)}
+                        </td>
+                        <td
+                          onClick={() => togglePick('vi')}
+                          title="Click to inspect Vᵢ calculation"
+                          className={cellClass('vi', true)}
+                        >
+                          {s.score.toFixed(4)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {pickedMetric && altById[pickedMetric.altId] && (
+              <CalculationInspector
+                explanation={
+                  pickedMetric.metric === 'dPos'
+                    ? explainTopsisDistanceCell(
+                        altById[pickedMetric.altId],
+                        derived.leafCriteria,
+                        topsis,
+                        altIdxById[pickedMetric.altId],
+                        'positive'
+                      )
+                    : pickedMetric.metric === 'dNeg'
+                      ? explainTopsisDistanceCell(
+                          altById[pickedMetric.altId],
+                          derived.leafCriteria,
+                          topsis,
+                          altIdxById[pickedMetric.altId],
+                          'negative'
+                        )
+                      : explainTopsisPreferenceCell(
+                          altById[pickedMetric.altId],
+                          topsis.distancePositive[altIdxById[pickedMetric.altId]],
+                          topsis.distanceNegative[altIdxById[pickedMetric.altId]],
+                          topsis.scores.find((x) => x.alternativeId === pickedMetric.altId)?.score ??
+                            0
+                        )
+                }
+                onClose={() => setPickedMetric(null)}
+              />
+            )}
           </div>
 
           <div className="lg:col-span-5 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
