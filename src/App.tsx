@@ -6,6 +6,7 @@ import { KosCatalogView } from './components/catalog/KosCatalogView';
 import { AhpView } from './components/ahp/AhpView';
 import { TopsisView } from './components/topsis/TopsisView';
 import { SawView } from './components/saw/SawView';
+import { ComparisonView } from './components/comparison/ComparisonView';
 
 function Workspace() {
   const [activeTab, setActiveTab] = useState<TabId>('catalog');
@@ -18,11 +19,7 @@ function Workspace() {
       {activeTab === 'ahp' && <AhpView />}
       {activeTab === 'topsis' && <TopsisView onJumpToAhp={() => setActiveTab('ahp')} />}
       {activeTab === 'saw' && <SawView onJumpToAhp={() => setActiveTab('ahp')} />}
-      {activeTab === 'comparison' && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
-          Comparison &amp; What-If Lab loading next...
-        </div>
-      )}
+      {activeTab === 'comparison' && <ComparisonView />}
     </AppShell>
   );
 }
