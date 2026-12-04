@@ -4,3 +4,10 @@ dist
 .superpowers
 *.local
 *.tsbuildinfo
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
