@@ -1,3 +1,24 @@
+import { useState } from 'react';
+import type { TabId } from './types/dss';
+import { DssProvider } from './store/useDssStore';
+import { AppShell } from './components/layout/AppShell';
+
+function Workspace() {
+  const [activeTab, setActiveTab] = useState<TabId>('catalog');
+
+  return (
+    <AppShell activeTab={activeTab} onSelectTab={setActiveTab}>
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
+        Active workspace tab: <span className="font-mono font-semibold">{activeTab}</span>
+      </div>
+    </AppShell>
+  );
+}
+
 export default function App() {
-  return <div className="p-8 font-sans">UGM Kos IDSS</div>;
+  return (
+    <DssProvider>
+      <Workspace />
+    </DssProvider>
+  );
 }
